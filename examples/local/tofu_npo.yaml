@@ -1,0 +1,32 @@
+# All filesystem paths are relative to this YAML file.
+model:
+  source: local
+  name_or_path: ../../models/tofu-model
+  dtype: bfloat16
+benchmark:
+  name: tofu
+  root: ../../data/tofu
+  source:
+    type: local
+    root: ../../data/tofu
+  splits:
+    forget: forget05
+    retain: retain95
+forget_loss:
+  name: npo
+  beta: 0.1
+retain_loss:
+  name: ce
+  weight: 1.0
+update:
+  mode: lora
+learning_rate: 1.0e-5
+epochs: 1
+batch_size: 1
+max_length: 512
+gpus: []
+evaluation: false
+output:
+  root: ../../outputs/local_tofu_npo
+  layout: direct
+  collision: error

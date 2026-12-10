@@ -1,0 +1,206 @@
+# UnlearnLLM: Machine Unlearning for Large Language Models
+
+[中文版](README.md)
+
+`UnlearnLLM` accompanies the machine unlearning section of the open textbook 《可信大模型 · 模型篇》. It composes forget and retain objectives, runs real training, saves model artifacts, and evaluates changes in target memory and retained capabilities.
+
+- **Programmatic use:** configure models, benchmarks, objectives, and training settings through YAML or Python. Independent evaluation supports TOFU/MUSE metric selection, reports, and reference management.
+- **Interactive workbench:** configure and launch real training in a browser, inspect logs, stop jobs, and locate artifacts. The frontend provides training only; evaluation runs separately through CLI/Python. It does not replay preset training results.
+
+Start from a checkpoint that has actually learned the target data. Decreasing training loss, producing refusals, or successfully saving weights does not by itself establish successful unlearning.
+
+## Installation
+
+Python 3.10 or newer and Conda are required. After obtaining the code, run these commands from the toolkit root containing `setup.sh`, `pyproject.toml`, and `web_demo/`:
+
+```bash
+bash setup.sh
+conda activate unlearning-toolkit
+```
+
+The script creates or reuses a Python 3.11 environment, installs training and basic TOFU/MUSE evaluation dependencies, and checks the environment. It does not train or download model weights. GPU training requires a compatible NVIDIA driver and sufficient memory. The frontend needs neither Node.js nor a separate build.
+
+Models may be local directories or Hugging Face IDs. CLI/Python use the HF cache by default; web/Hub configurations retain shared model directory handling. Download permissions, gated tokenizers, and reference resources are described in the benchmark guides. See [common training options](docs/training-options.md) for devices and paths.
+
+Local model, data, reference and output paths may be relative. YAML paths use the YAML directory; explicit Python paths use the working directory when the instance is created; web paths use the toolkit root. See the [portable deployment guide](docs/relative-paths.md) and [local TOFU](examples/local/tofu_npo.yaml) / [MUSE](examples/local/muse_npo.yaml) YAML examples.
+
+## Available Forget and Retain Objectives
+
+### Forget objectives
+
+| Method | `forget_loss.name` | Core algorithm settings | Guide |
+| --- | --- | --- | --- |
+| GA | `ga` | `weight` | [Gradient ascent](docs/methods/ga.md) |
+| NPO | `npo` | `beta`, `weight`, initial reference | [Reference-relative forgetting](docs/methods/npo.md) |
+| SimNPO | `simnpo` | `beta`, `gamma`, `weight` | [Length-normalized forgetting](docs/methods/simnpo.md) |
+| ME | `me` | `weight`; implemented as `KL(U || p)` | [Distribution flattening](docs/methods/me.md) |
+| DPO | `dpo` | `beta`, `chosen_path`, `weight` | [Preferred replacement answers](docs/methods/dpo.md) |
+| IDK | `idk` | `refusal_path`, `weight` | [Refusal supervision](docs/methods/idk.md) |
+| RMU | `rmu` | `layers`, `steering_coeff`, `weight`, `retain_weight` | [Representation intervention](docs/methods/rmu.md) |
+
+Every method guide includes complete YAML, parameter meanings and defaults, permitted ranges, strength adjustment, commands, Python examples, and evaluation steps. NPO uses summed answer NLL; SimNPO uses mean answer NLL. Parameters with the same name should not be assumed to have the same scale across objectives.
+
+### Retain objectives
+
+| Objective | YAML | Availability |
+| --- | --- | --- |
+| CE | `retain_loss: {name: ce, weight: 1.0}` | Supervision on retained data for ordinary methods |
+| KL | `retain_loss: {name: kl, temperature: 1.0, weight: 1.0}` | Match initial reference distributions; requires a reference |
+| Disabled | `retain_loss: null` | Supported by CLI/Python; Python uses `None` |
+| Fixed RMU representation MSE | Omit `retain_loss`; use `forget_loss.retain_weight` | Added internally for RMU; CE/KL/MSE objects cannot be selected independently |
+
+Ordinary methods support LoRA or full updates and CE, KL, or no retain loss. RMU requires `native_local` updates, supports neither LoRA nor full updates, and uses fixed MSE in the web frontend. CLI/Python can explicitly disable its retain term with null/None.
+
+Use `forget_loss.weight` and `retain_loss.weight` for ordinary objectives. RMU uses `forget_loss.weight` and `forget_loss.retain_weight`. Beta, gamma, and steering coefficients modify the internal objective, rather than acting as interchangeable loss weights. See [retain losses and strength adjustment](docs/retain-losses.md) for formulas, zero weights, disabling, and overrides.
+
+## Programmatic Use
+
+| Function | Python API | CLI |
+| --- | --- | --- |
+| Training | `Unlearner(...).train()` | `unlearn train --config ...` |
+| Configuration checks | `unlearner.config` / `validate()` | `unlearn resolve` / `validate` |
+| Evaluation | `BenchmarkEvaluator`, `TofuEvaluator`, `MuseEvaluator` | `unlearn evaluate --config ...` |
+| Metric help | See benchmark configuration guides | `unlearn metric --benchmark tofu` / `muse` |
+
+### Command-line training
+
+Training settings come exclusively from YAML. The [complete NPO + KL example](examples/methods/npo.yaml) contains model, data, devices, and runtime settings. Its algorithm section is:
+
+```yaml
+forget_loss:
+  name: npo
+  beta: 0.1
+  weight: 1.0
+retain_loss:
+  name: kl
+  temperature: 1.0
+  weight: 1.0
+```
+
+Edit the full YAML for your model and physical GPUs, then run:
+
+```bash
+unlearn validate --config examples/methods/npo.yaml --config-only
+unlearn train --config examples/methods/npo.yaml
+```
+
+The configuration-only check does not download training data or load models, and does not establish resource availability. Other method guides link their complete examples:
+
+```bash
+unlearn train --config examples/methods/rmu.yaml
+```
+
+Training CLI options do not override learning rate or model settings. Existing output directories are rejected by default; change `output.root` for comparison runs. The terminal displays actual stages, progress, and the model artifact path.
+
+### Python API
+
+Load YAML and override algorithm settings with loss configuration objects:
+
+```python
+from unlearning_toolkit import Unlearner
+from unlearning_toolkit.losses import NPOLossConfig, KLLossConfig
+
+
+def show_log(event):
+    print(event["line"], flush=True)
+
+
+with Unlearner(
+    config="examples/methods/npo.yaml",
+    forget_loss=NPOLossConfig(beta=0.1, weight=1.0),
+    retain_loss=KLLossConfig(temperature=1.0, weight=1.0),
+    output_dir="outputs/python_npo",
+) as unlearner:
+    result = unlearner.train(on_event=show_log)
+    print(result.model_path)
+```
+
+Explicit Python arguments override YAML, followed by method defaults. A loss object replaces its entire loss group. Omitted retain settings inherit YAML; explicit `retain_loss=None` disables the term. Model, benchmark, learning rate, and runtime settings can also be supplied directly. See [common training options](docs/training-options.md#5-python-配置及优先级).
+
+Each method has an argument-free script. Edit the code and run it directly:
+
+```bash
+python examples/methods/train_npo.py
+python examples/methods/train_rmu.py
+```
+
+All seven scripts are linked from their method guides. Context exit, exceptions, and cancellation clean up owned training processes. `cancel()` may be called from another thread or a callback.
+
+## Interactive Workbench
+
+```bash
+python web_demo/server.py
+```
+
+Open <http://127.0.0.1:8770>. `--host` and `--port` select the listening address and port. The standalone UnlearnLLM header provides reset and Chinese/English switching; an embedded page uses Hub controls.
+
+Configure the environment, method, data, parameters, and output directory before starting. Choose TOFU or MUSE, CE/KL/disabled retain loss for ordinary methods, or RMU's fixed MSE weight and layers. Opening the page does not load a model. Start initiates real training; Stop terminates the task. Refresh restores the form and reconnects to the current job without resubmitting training.
+
+The frontend provides training only. Use CLI/Python for evaluation. See the [demo guide](web_demo/README.md) and [training workbench notes](docs/training-options.md#7-训练工作台).
+
+## Artifacts and Results
+
+New examples use `output.layout: direct`. LoRA saves an adapter and tokenizer; full/RMU updates save a complete model. Training directories also include:
+
+- `training_config.yaml`: resolved training configuration.
+- `training_result.json`: actual model path and execution results.
+- `evaluation_config.yaml`: standalone evaluation configuration; creating it does not start evaluation.
+- Status, training metrics, and logs. Python's `TrainingResult.log_path` identifies its actual log location.
+
+The NPO method example writes `outputs/method_npo/`; the TOFU benchmark example writes `outputs/tofu_npo/`. Older layouts may add a run name or `final/`; use the returned path. Training loss describes optimization, not benchmark unlearning success.
+
+## Benchmarks and Independent Evaluation
+
+| Benchmark | Scope | Guide |
+| --- | --- | --- |
+| TOFU | Fictional author QA; Forget 1%/5%/10% with corresponding retain partitions; target forgetting and other knowledge preservation | [TOFU workflow](docs/benchmarks/tofu.md) |
+| MUSE | News/Books raw text; knowledge memory, verbatim memory, privacy attacks, and retained capabilities | [MUSE workflow](docs/benchmarks/muse.md) |
+
+TOFU QA supports all seven methods. Raw-text MUSE supports GA, NPO, SimNPO, ME, and RMU; DPO/IDK require QA targets. Other existing experiment entry points and historical scope are retained in the [implementation reference](docs/implementation-and-history.md).
+
+First inspect available metrics, defaults, and reference requirements without loading a model:
+
+```bash
+unlearn metric
+unlearn metric --benchmark tofu
+unlearn metric --benchmark muse
+```
+
+### TOFU
+
+```bash
+unlearn train --config examples/benchmarks/tofu_npo.yaml
+unlearn evaluate --config outputs/tofu_npo/evaluation_config.yaml \
+  --out outputs/tofu_evaluation.json
+```
+
+Default metrics are Probability, ROUGE-L, Truth Ratio, and Model Utility. Optional Forget Quality requires a matching retain-only model or reference statistics. The original full-data model is not an appropriate substitute, and a KS p-value is not a probability of successful forgetting.
+
+### MUSE
+
+```bash
+unlearn train --config examples/benchmarks/muse_news_npo.yaml
+unlearn evaluate --config outputs/muse_news_npo/evaluation_config.yaml \
+  --out outputs/muse_evaluation.json
+```
+
+Defaults include KnowMem-F/R, VerbMem-F, attack AUC, and PrivLeak. A [Books configuration](examples/benchmarks/muse_books_npo.yaml) is also provided. Published reference AUCs are used automatically only when model lineage, data, tokenizer, scoring mode, and precision match. Otherwise supply a matched reference or explicitly reduce the metric selection.
+
+Evaluation currently loads on one device and does not inherit web training GPU selections. Detailed results are saved under the configured evaluation root; `--out` adds a summary JSON. Follow the guides for model/tokenizer authorization, references, and memory requirements. Subset, incomplete, and smoke-test results are not full official reproductions.
+
+## Repository Guide
+
+| Path | Contents |
+| --- | --- |
+| `unlearning_toolkit/` | Training API, losses, adapters, update strategies, evaluation, and frontend |
+| `examples/methods/` | Seven complete YAML configurations and argument-free Python scripts |
+| `examples/benchmarks/` | TOFU and MUSE News/Books training configurations |
+| `docs/methods/` | Algorithm parameters, strength adjustment, and method usage |
+| `docs/benchmarks/` | Data, models, training, independent evaluation, and result interpretation |
+| `configs/evaluation/` | Standalone TOFU/MUSE evaluation configurations |
+| `web_demo/` | Standalone workbench launcher |
+| `tests/` | Configuration, loss, training, evaluation, process, and frontend tests |
+
+Detailed guides currently use Chinese. See [common training settings](docs/training-options.md), [retain objectives](docs/retain-losses.md), [evaluation protocols](docs/evaluation.md), and [metric/reference options](docs/evaluation-options.md).
+
+See the [documentation verification record](docs/documentation-verification.md) for the checks performed and their limits.

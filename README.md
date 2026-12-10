@@ -1,0 +1,208 @@
+# UnlearnLLM：大模型机器遗忘工具包
+
+[English Version](README.en.md)
+
+`UnlearnLLM` 是开源教材《可信大模型 · 模型篇》中机器遗忘部分的配套工具包，支持组合遗忘目标与保留目标、执行真实模型训练、保存模型产物，并通过独立评估检查目标记忆与保留能力的变化。
+
+工具包提供代码调用与在线训练工作台：
+
+- **代码调用功能**：通过 YAML 命令行或 Python 接口配置模型、benchmark、遗忘/保留损失和训练参数，运行训练并保存模型。独立评估支持 TOFU、MUSE 的指标选择、结果报告与参考资源管理。
+- **在线演示功能**：在浏览器中配置环境、数据和方法，校验并启动真实训练，查看日志、停止任务和定位产物。网页只提供训练，不播放预设训练结果；评估通过 CLI/Python 单独执行。
+
+遗忘训练应从已经学习过目标数据的 checkpoint 开始。训练损失下降、模型出现拒答或成功保存权重，均不足以单独证明遗忘有效；应结合独立评估检查遗忘与保留的权衡。
+
+## 工具包安装
+
+需要 Python 3.10 或更高版本，并预先安装 Conda。获取代码后，在包含 `setup.sh`、`pyproject.toml` 和 `web_demo/` 的工具包根目录执行：
+
+```bash
+bash setup.sh
+conda activate unlearning-toolkit
+```
+
+脚本创建或复用 Python 3.11 环境，安装训练与 TOFU/MUSE 所需基础评估依赖并自检，不启动训练或下载模型权重。真实 GPU 训练需要兼容的 NVIDIA 驱动及足够显存；前端无需 Node.js 或单独构建。
+
+模型可使用 Hugging Face ID 或本地目录。CLI/Python 默认沿用 HF 缓存；网页/Hub 保留共享模型目录。模型权重、数据及受限 tokenizer 按实际运行获取，访问授权和参考资源见对应 [benchmark 指南](#benchmark-与独立评估)。环境、设备及路径规则详见[通用训练配置](docs/training-options.md)。
+
+本地模型、数据、参考资源和输出目录均支持相对路径；YAML 按文件所在目录解析，Python 显式参数按创建实例时的工作目录解析，网页按工具包根目录解析。部署和目录迁移示例见[相对路径指南](docs/relative-paths.md)。
+
+## 可选的遗忘与保留目标
+
+### 遗忘损失 `forget_loss`
+
+| 方法 | `name` | 核心算法配置 | 使用指南 |
+| --- | --- | --- | --- |
+| GA | `ga` | 遗忘项 `weight` | [梯度上升](docs/methods/ga.md) |
+| NPO | `npo` | `beta`、`weight`，需要初始参考 | [相对参考的遗忘](docs/methods/npo.md) |
+| SimNPO | `simnpo` | `beta`、`gamma`、`weight` | [长度归一化遗忘](docs/methods/simnpo.md) |
+| ME | `me` | `weight`，当前实现为 `KL(U || p)` | [分布均匀化](docs/methods/me.md) |
+| DPO | `dpo` | `beta`、`chosen_path`、`weight` | [偏好替代回答](docs/methods/dpo.md) |
+| IDK | `idk` | `refusal_path`、`weight` | [拒答监督](docs/methods/idk.md) |
+| RMU | `rmu` | `layers`、`steering_coeff`、`weight`、`retain_weight` | [表征干预](docs/methods/rmu.md) |
+
+每份指南都配套完整 YAML，逐项说明算法含义、默认值、取值范围、强度调节、启动方式及结果检查。NPO 使用回答总 NLL，SimNPO 使用平均 NLL；同名 beta 在不同损失中不能直接作为同一尺度的强度参数比较。
+
+### 保留目标
+
+| 保留目标 | YAML 配置 | 适用范围 |
+| --- | --- | --- |
+| CE | `retain_loss: {name: ce, weight: 1.0}` | 普通遗忘方法的保留数据监督 |
+| KL | `retain_loss: {name: kl, temperature: 1.0, weight: 1.0}` | 普通方法匹配初始参考分布，会引入参考依赖 |
+| 禁用 | `retain_loss: null` | CLI/Python 支持；Python 对应 `None` |
+| RMU 固定表征 MSE | 省略 `retain_loss`，用 `forget_loss.retain_weight` 调权重 | RMU 内部补充，不能独立选择 CE/KL/MSE 对象 |
+
+普通方法默认支持 LoRA 或 full 更新，可搭配 CE、KL 或禁用。RMU 使用指定层的 `native_local` 更新，不支持 LoRA/full；网页固定使用 MSE，不提供禁用选项，CLI/Python 可显式 null/None 禁用。
+
+普通方法通过 `forget_loss.weight` 和 `retain_loss.weight` 调节相对贡献；RMU 用 `forget_loss.weight` 和 `forget_loss.retain_weight`。beta、gamma 与 `steering_coeff` 改变方法内部目标，不等同损失权重。具体公式、零权重与禁用的区别见[保留损失与强度调节](docs/retain-losses.md)。
+
+## 代码调用功能
+
+| 功能 | Python API | CLI |
+| --- | --- | --- |
+| 遗忘训练 | `Unlearner(...).train()` | `unlearn train --config ...` |
+| 配置检查 | `unlearner.config` / `validate()` | `unlearn resolve` / `validate` |
+| 独立评估 | `BenchmarkEvaluator`、`TofuEvaluator`、`MuseEvaluator` | `unlearn evaluate --config ...` |
+| 指标查询 | 指标配置见 benchmark 指南 | `unlearn metric --benchmark tofu` / `muse` |
+
+### 命令行训练
+
+训练参数仅通过 YAML 配置。以 [NPO + KL 完整配置](examples/methods/npo.yaml)为例，关键算法段如下；其余模型、数据、设备和运行参数已在文件中给出：
+
+```yaml
+forget_loss:
+  name: npo
+  beta: 0.1
+  weight: 1.0
+retain_loss:
+  name: kl
+  temperature: 1.0
+  weight: 1.0
+```
+
+先编辑完整 YAML 的模型和可见 GPU；再检查并训练：
+
+```bash
+unlearn validate --config examples/methods/npo.yaml --config-only
+unlearn train --config examples/methods/npo.yaml
+```
+
+`--config-only` 不下载训练数据或加载模型，不代表运行资源已经验证。其他方法按对应指南选择完整配置，例如：
+
+```bash
+unlearn train --config examples/methods/rmu.yaml
+```
+
+训练 CLI 不接受学习率、模型等覆盖参数。输出默认拒绝覆盖；对比实验应修改 YAML 的 `output.root`。终端显示真实训练阶段和进度，结束显示实际模型产物路径。
+
+### Python 接口调用
+
+可以读取 YAML，也可以通过 loss 对象配置算法参数：
+
+```python
+from unlearning_toolkit import Unlearner
+from unlearning_toolkit.losses import NPOLossConfig, KLLossConfig
+
+
+def show_log(event):
+    print(event["line"], flush=True)
+
+
+with Unlearner(
+    config="examples/methods/npo.yaml",
+    forget_loss=NPOLossConfig(beta=0.1, weight=1.0),
+    retain_loss=KLLossConfig(temperature=1.0, weight=1.0),
+    output_dir="outputs/python_npo",
+) as unlearner:
+    result = unlearner.train(on_event=show_log)
+    print(result.model_path)
+```
+
+Python 显式参数优先于 YAML，再补方法默认值。loss 对象整体替换相应损失组；未指定沿用 YAML，显式 `retain_loss=None` 禁用保留项。模型、benchmark、学习率和其他运行参数也可直接传入 `Unlearner`，完整规则见[通用训练配置](docs/training-options.md#5-python-配置及优先级)。
+
+各方法都有无需运行参数的脚本，直接修改代码后执行：
+
+```bash
+python examples/methods/train_npo.py
+python examples/methods/train_rmu.py
+```
+
+其他脚本与 YAML 一起链接在各[方法指南](#遗忘损失-forget_loss)中。`with` 退出、异常和取消时清理该实例管理的训练进程；需要取消时可由另一线程或回调调用 `cancel()`。
+
+## 在线演示功能
+
+完成安装后，在工具包根目录运行：
+
+```bash
+python web_demo/server.py
+```
+
+浏览器打开 <http://127.0.0.1:8770>，可用 `--host`、`--port` 调整监听设置。页面标题为 UnlearnLLM，独立页提供重置和中英文切换，Hub 内嵌时使用 Hub 顶栏。
+
+按环境、方法、数据、参数、输出和执行控制配置训练。可以选择 TOFU 或 MUSE，调整普通方法的 CE/KL/禁用保留项，或配置 RMU 的固定 MSE 权重与层号。打开页面不加载模型，点击开始后执行真实训练；运行中可停止，刷新只恢复表单并查询已有任务，不重新提交训练。
+
+网页只提供训练，独立评估在终端或 Python 中运行。操作和运行边界见 [web_demo/README.md](web_demo/README.md)及[通用训练配置](docs/training-options.md#7-训练工作台)。
+
+## 训练产物与结果读取
+
+新方法与 benchmark 示例使用 `output.layout: direct`。LoRA 保存 adapter 与 tokenizer，full/RMU 保存完整模型；训练目录同时记录：
+
+- `training_config.yaml`：最终生效的训练配置。
+- `training_result.json`：实际模型路径与执行结果。
+- `evaluation_config.yaml`：供独立评估使用的配置，生成它不会自动执行评估。
+- 状态、训练指标和日志记录；Python 的 `TrainingResult.log_path` 提供实际日志位置。
+
+例如 NPO 方法配置输出到 `outputs/method_npo/`，TOFU benchmark 配置输出到 `outputs/tofu_npo/`。其他布局可能使用运行名或 `final/`，以实际返回路径为准。训练损失用于检查优化过程，不能代替遗忘效果评估。
+
+## Benchmark 与独立评估
+
+| Benchmark | 训练与评估内容 | 使用指南 |
+| --- | --- | --- |
+| TOFU | 虚构作者问答；Forget 1%/5%/10% 与匹配 retain 划分；评估遗忘与其他知识保留 | [TOFU 完整流程](docs/benchmarks/tofu.md) |
+| MUSE | News/Books 原始文本；知识记忆、逐字记忆、隐私攻击与保留能力 | [MUSE 完整流程](docs/benchmarks/muse.md) |
+
+TOFU 问答支持上述七种方法。MUSE 原始文本流程支持 GA、NPO、SimNPO、ME、RMU；DPO/IDK 需要问答目标，不能直接套用。现有其他实验入口及历史范围见[实现与历史说明](docs/implementation-and-history.md)。
+
+先查询可用指标、默认选择和参考资源要求；此命令不加载模型：
+
+```bash
+unlearn metric
+unlearn metric --benchmark tofu
+unlearn metric --benchmark muse
+```
+
+### TOFU
+
+```bash
+unlearn train --config examples/benchmarks/tofu_npo.yaml
+unlearn evaluate --config outputs/tofu_npo/evaluation_config.yaml   --out outputs/tofu_evaluation.json
+```
+
+默认选择 Probability、ROUGE-L、Truth Ratio、Model Utility。Forget Quality 为可选指标，需要匹配的 retain-only 模型或参考统计；不能用初始 full-data 模型代替，也不能将 KS p 值解释为成功遗忘概率。
+
+### MUSE
+
+```bash
+unlearn train --config examples/benchmarks/muse_news_npo.yaml
+unlearn evaluate --config outputs/muse_news_npo/evaluation_config.yaml   --out outputs/muse_evaluation.json
+```
+
+默认选择 KnowMem-F/R、VerbMem-F、隐私攻击 AUC 和 PrivLeak。Books 有[对应完整 YAML](examples/benchmarks/muse_books_npo.yaml)。公开参考 AUC 仅在模型来源、数据、tokenizer、评分模式和精度匹配时自动使用；其他情况需要匹配参考或明确减少指标。
+
+评估当前单设备加载，不继承网页多卡训练配置。完整结果按配置中的评估根目录保存，`--out` 额外写汇总 JSON。模型与受限 tokenizer 访问授权、参考模型和评估显存需按指南准备；不把子集、缺项报告或流程测试称为完整官方复现。
+
+## 仓库导航
+
+| 路径 | 内容 |
+| --- | --- |
+| `unlearning_toolkit/` | 训练 API、损失、数据适配、更新方式、评估和前端实现 |
+| `examples/methods/` | 七种方法的完整 YAML 与直接使用 Python 的无参脚本 |
+| `examples/benchmarks/` | TOFU、MUSE News/Books 的完整训练配置 |
+| `docs/methods/` | 核心算法超参数、强度调节与方法使用指南 |
+| `docs/benchmarks/` | 数据、模型、训练、独立评估和结果解释 |
+| `configs/evaluation/` | 独立 TOFU/MUSE 评估配置 |
+| `web_demo/` | 独立训练工作台启动入口 |
+| `tests/` | 配置、损失、训练、评估、进程与前端测试 |
+
+公共参数见[通用训练配置](docs/training-options.md)，保留项与组合规则见[保留损失指南](docs/retain-losses.md)，底层评估协议及参考管理见[独立评估指南](docs/evaluation.md)和[评估选项](docs/evaluation-options.md)。
+
+文档与配置的核对范围见[文档验证记录](docs/documentation-verification.md)。

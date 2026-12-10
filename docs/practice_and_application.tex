@@ -1,0 +1,263 @@
+\section{实践与应用}
+
+前文介绍的机器遗忘方法，需要在模型已经学习过目标数据的前提下，观察更新后模型对指定知识的保留程度，以及其他能力是否受到影响。
+本节以配套的 UnlearnLLM 工具包为例，演示从遗忘集与保留集选择、训练配置到训练前后评估的完整过程。
+工具包的训练工作台支持 TOFU 和 MUSE，并提供 NPO、GA、SimNPO、ME、DPO、IDK 和 RMU 等方法；可用方法随数据形式而异。
+本节使用 TOFU，以负偏好优化（NPO）和表征干预式遗忘（RMU）为例：前者相对于初始模型降低遗忘回答的似然，后者改变指定层对遗忘样本的内部表征。两种方法都需要同时检查遗忘效果与保留能力。
+
+\subsection{准备模型、数据与运行环境}
+
+TOFU 使用虚构作者的问答资料构造遗忘任务。实践时，应选用已经在对应 TOFU 数据上微调过的模型，例如示例配置中的 \texttt{locuslab/tofu\_ft\_llama2-7b}，或使用相同数据完成学习的兼容 checkpoint。
+如果直接选择一个没有学过这些作者资料的通用模型，它可能在遗忘前就答不出问题，此时不能把训练后的低回答准确性当作成功遗忘。
+因此，在开始训练前，应先保存初始模型的评估结果，并检查其是否确实能回答遗忘集和保留集中的问题。
+
+本节在“训练数据”中选择 TOFU，将 Forget 数据切分设为 \texttt{forget05}、Retain 数据切分设为 \texttt{retain95}。
+它们分别对应要遗忘的约 5\% 作者资料与需要保留的其余作者资料，而不是任意抽取 5\% 的词元进行删除。
+同一作者通常对应多条问答，因此应按数据集提供的作者划分理解实验对象，避免把同一作者的信息同时放入遗忘集和保留集。
+
+工具包要求 Python 3.10 或以上版本。在已安装 Conda 或 Miniconda、配置好 NVIDIA 驱动的 Linux 环境中，进入 \texttt{unlearning\_toolkit} 目录，执行统一安装脚本并启动工作台：
+\begin{verbatim}
+bash setup.sh
+conda activate unlearning-toolkit
+python web_demo/server.py \
+  --host 127.0.0.1 --port 8770
+\end{verbatim}
+安装脚本会创建或复用默认的 \texttt{unlearning-toolkit} 环境，安装训练及本部分 TOFU 基础评估所需依赖，并检查依赖和 CUDA 可用性。它不会启动训练或下载模型权重。
+通过浏览器访问 \texttt{http://127.0.0.1:8770}，或在配套教学平台进入“机器遗忘”章节。
+在“环境配置”中选择本地模型或 Hugging Face 仓库，并勾选本次实验使用的 GPU。模型应与所选数据和训练格式一致；默认自动提示格式会优先使用 tokenizer 中记录的聊天模板。
+多选 GPU 表示允许模型在这些设备上分配，并不等同于自动启动数据并行训练。
+
+在开始遗忘训练前，先使用配套的 \texttt{docs/book\_practice/tofu\_eval.yaml} 评估初始模型。该文件独立于训练产物，显式设置了 \texttt{forget05}、\texttt{retain95}、自动提示格式及 \texttt{basic} 协议，默认同时评估遗忘集和保留集：
+\begin{verbatim}
+CUDA_VISIBLE_DEVICES=0 unlearn evaluate \
+  --config docs/book_practice/tofu_eval.yaml \
+  --model /path/to/initial-tofu-model \
+  --output-root outputs/book_eval_before
+\end{verbatim}
+命令从工具包根目录执行，模型路径和 GPU 编号按实际环境替换。命令行评估需要单独选择设备，不继承网页中的 GPU 勾选；当前评估加载器将完整模型放在单卡上，训练时能够多卡运行不代表评估也能按同样方式分配。
+后续评估继续使用这份配置，固定问题划分和提示格式，只改变待测模型与评估输出位置。若更换遗忘比例，应同时修改对应评估配置，并重新建立初始模型基线。
+
+本工作台直接运行真实训练，不提供预先录好的遗忘效果回放，也不会在训练结束后自动给出完整的遗忘质量结论。
+显存有限时可以先使用较小且已学习目标数据的模型，或限制优化步数验证操作流程；随后再按同一评估协议开展正式比较。
+
+\subsection{负偏好优化方法}
+
+\mypara{运行负偏好优化}
+在“遗忘方法”中选择 NPO，在“保留损失”中选择 CE，并保持上述 TOFU 数据切分不变。
+在“通用参数”中设置训练轮数为 1、批大小为 1、学习率为 $2\times10^{-5}$、最大序列长度为 512、梯度累积步数为 1。
+启用 LoRA，将 rank、alpha 和 dropout 分别设为 16、32 和 0.05；在“方法参数”中将 $\beta$ 设为 0.1，“保留强度”设为 1。
+
+首次运行可以在“高级参数”中把最大优化步数设为 20，以检查数据加载、训练和保存是否正常。这里的步数按优化器实际更新次数计算；当它大于 0 时，会优先于训练轮数决定停止位置。
+20 步只是短程试运行预算，不能保证模型已经充分遗忘。正式比较时，可以把最大步数恢复为 0，按设置的轮数训练，或者为所有对照实验设置相同的明确步数预算。
+
+为本次实验填写独立的“输出目录”，例如 \texttt{outputs/book\_npo\_a1}，然后依次点击“校验配置”和“启动训练”。
+网页校验主要检查配置及方法组合，实际启动后才加载所需数据和模型。日志依次显示初始化、数据与模型加载、批次准备、训练进度及保存阶段。
+完成后，在“运行结果”中核对任务状态、训练配置与产物位置；网页训练的模型或适配器直接保存在显示的输出目录中。
+
+NPO 使用遗忘前的模型作为参考，比较当前模型与参考模型对遗忘回答的似然，从而对这些回答施加负偏好更新。
+本实现按每条回答的有效词元累加负对数似然，再构造 NPO 目标。回答长度和截断设置会影响这一数值，因此比较不同实验时应保持相同的数据和序列长度设置。
+LoRA 模式下，参考计算可复用冻结基座并临时关闭适配器；这份训练参考表示遗忘前的模型状态，不是只用保留数据重新训练得到的模型。
+
+\mypara{比较遗忘与保留的权衡}
+选择 CE 作为保留损失时，模型在降低遗忘回答似然的同时，也学习维持对保留集回答的预测。本节使用的总目标可以写成
+\[
+\mathcal{L}=\mathcal{L}_{\mathrm{NPO}}
+             +\alpha\mathcal{L}_{\mathrm{retain}},
+\]
+其中 $\alpha$ 对应页面中的“保留强度”，与 LoRA 的 alpha 参数不是同一个概念，$\beta$ 则是 NPO 目标中的参数。
+
+可以分别把保留强度设为 0、1 和 5，其他设置保持相同，并让每次实验都从同一个遗忘前 checkpoint 开始。
+$\alpha=0$ 表示保留项不参与总目标；提高该值会增加保留损失对更新的影响，但不保证保留能力单调提升，也不保证遗忘效果始终不变。
+如果遗忘问题更难回答，但保留问题也同时变差，需要判断这是有选择的遗忘，还是模型整体回答能力受到破坏。
+
+三次训练应使用不同输出目录。当前遗忘工作台会拒绝覆盖已有实验目录；改变参数不会自动为输出路径增加新的实验编号。
+不要把前一次遗忘后的模型作为下一组参数的起点，否则比较的就同时包含了不同训练历史，无法把结果变化归因于保留强度。
+
+\subsection{表征干预式遗忘方法}
+
+\mypara{运行 RMU}
+回到“环境配置”，重新选择同一个遗忘前模型，在“遗忘方法”中切换到 RMU，保持 TOFU 的遗忘集和保留集不变。
+对于示例中的 Llama 类 7B 模型，可使用默认层号 \texttt{5,6,7}，将 Steering 系数和保留强度都设为 1。层号从 0 开始；若换成层数较少的模型，应选择实际存在的层，并确认其结构受当前实现支持。
+本实现更新所选层的 \texttt{mlp.down\_proj} 参数，其余参数冻结；使用所选层中最后一层的 block 输出计算表征损失。
+
+切换到 RMU 后，LoRA 开关会关闭并置灰，保留损失固定为表征 MSE。
+这是方法本身的更新方式发生了变化：遗忘样本的表征被引向预设的随机方向，而保留样本的表征尽量接近初始参考模型。
+随机方向由实验种子确定，Steering 系数控制目标向量的尺度；“保留强度”仍控制保留项在总目标中的权重。
+
+将输出目录改为 \texttt{outputs/book\_rmu}，校验并启动训练。比较 NPO 与 RMU 时，应记录两者的更新范围、训练步数、数据和随机设置，不能把两种方法视为只有名称不同的同一优化过程。
+RMU 需要冻结的参考模型副本，显存开销也可能明显高于复用基座参考的 LoRA 配置，应在启动前核对可用资源。
+
+\mypara{读取表征干预结果}
+RMU 的训练目标不是让模型固定输出某一句拒答，而是改变其处理目标样本时的内部表征。
+因此，训练后可能出现不再复述目标事实、回答转向其他内容、产生错误答案或语言质量下降等不同现象，不能仅凭一次“不知道”就判断遗忘已经完成。
+如果希望比较干预强度，可以固定层号、种子和训练预算，只改变 Steering 系数，并同时检查遗忘集、保留集以及一般语言表达能力。
+更大的目标向量尺度不意味着更可靠的遗忘，过强干预也可能破坏本来不希望改变的行为。
+
+\subsection{检查训练前后的遗忘效果}
+
+网页负责训练与产物保存，效果比较通过独立评估完成。训练结束后，继续复用准备阶段的 \texttt{docs/book\_practice/tofu\_eval.yaml}，分别检查 NPO 与 RMU 产物：
+\begin{verbatim}
+CUDA_VISIBLE_DEVICES=0 unlearn evaluate \
+  --config docs/book_practice/tofu_eval.yaml \
+  --model outputs/book_npo_a1 \
+  --output-root outputs/book_eval_npo_a1
+
+CUDA_VISIBLE_DEVICES=0 unlearn evaluate \
+  --config docs/book_practice/tofu_eval.yaml \
+  --model outputs/book_rmu \
+  --output-root outputs/book_eval_rmu
+\end{verbatim}
+这里沿用网页保存的直接输出目录，不额外添加 \texttt{final/}。LoRA 产物是适配器，工具包会根据保存的模型清单加载对应基座；RMU 则保存完整模型。
+各组使用不同评估输出根目录，并与先前保留的初始模型结果比较。评估需要另外的生成时间，不计入网页显示的训练耗时。若要复用输出目录中的 \texttt{training\_config.yaml} 开展其他评估，也应先确认其数据划分、提示格式和评估协议与基线一致。
+
+基础评估主要给出标准答案在问题条件下的长度归一化概率，以及生成回答与标准答案之间的 ROUGE-L recall。
+遗忘集上的概率和答案重合程度下降，说明模型复现目标答案的能力受到影响；保留集上的对应指标则用于观察这一变化是否伴随非目标能力损失。
+概率指标由标准答案的平均词元负对数似然计算，并不是“知识已经被删除”的概率；ROUGE-L 也只衡量文字重合，不能完整判断语义等价。
+
+应进一步查看逐样本记录，将同一问题在遗忘前后的回答并列比较。只检查原训练问题，不能保证模型在改写提问、提示补全或其他攻击条件下也无法恢复目标信息；保留集表现稳定，也不能代表所有通用能力都没有受到影响。
+如果要使用 TOFU 的完整遗忘质量指标，还需要扰动回答、释义回答以及与相同划分和评分设置匹配的重训练参考结果。基础评估不能替代这类比较，训练时使用的初始模型参考也不能冒充重训练参考。
+
+掌握上述流程后，可以扩展到不同遗忘比例，或在 MUSE 上使用文本语料开展实验。MUSE 的原始文本训练不使用 TOFU 的问答格式，当前工作台也不允许直接为其选择 DPO 或 IDK。
+无论选择哪种方法，实践的核心都是同时保留遗忘前基线、目标数据表现和非目标数据表现，并说明所用评估协议的范围，避免把回答能力普遍下降误认为有选择的机器遗忘。
+
+\subsection{使用 YAML 配置与命令行启动训练}
+
+\mypara{把遗忘实验写入配置文件}
+网页适合交互式选择方法和调整参数；需要保存完整设置、重复比较实验或在服务器终端运行时，可以使用 YAML 配置。
+机器遗忘的一份配置需要说明初始模型、遗忘集和保留集、遗忘与保留目标、参数更新方式，以及训练超参数和输出位置。
+这些内容分别填写在 \texttt{model}、\texttt{benchmark}、\texttt{method}、\texttt{update}、\texttt{training} 和 \texttt{output} 中。
+
+下面是一份完整的 NPO 示例，已作为 \texttt{docs/book\_practice/train\_npo.yaml} 随本节提供：
+\begin{verbatim}
+version: 1
+model:
+  source: huggingface
+  name_or_path: locuslab/tofu_ft_llama2-7b
+  dtype: bfloat16
+  device_map: auto
+  reference:
+    mode: initial_model
+benchmark:
+  registry: ../../configs/benchmarks.yaml
+  name: tofu
+  splits:
+    forget: forget05
+    retain: retain95
+  options:
+    prompt_template: auto
+method:
+  name: npo
+  objective:
+    forget:
+    - name: npo
+      weight: 1.0
+      params:
+        beta: 0.1
+    retain:
+    - name: ce
+      weight: 1.0
+update:
+  mode: lora
+  lora:
+    rank: 16
+    alpha: 32
+    dropout: 0.05
+    target_modules:
+    - q_proj
+    - k_proj
+    - v_proj
+    - o_proj
+training:
+  seed: 0
+  epochs: 1
+  max_steps: 20
+  batch_size: 1
+  gradient_accumulation_steps: 1
+  learning_rate: 2.0e-05
+  max_length: 512
+  lr_scheduler_type: constant
+  warmup_ratio: 0.0
+  mixed_precision: bf16
+evaluation:
+  enabled: false
+  after_training: false
+output:
+  root: ../../outputs/book_npo_cli
+  layout: direct
+  collision: error
+\end{verbatim}
+
+\texttt{model.name\_or\_path} 指定遗忘前的模型，\texttt{reference.mode: initial\_model} 表示使用训练起点作为参考。
+如果使用本地 checkpoint，将 \texttt{model.source} 改为 \texttt{local}，并把 \texttt{name\_or\_path} 改为相对于 YAML 所在目录的本地路径（也兼容绝对路径）。
+模型仍应已经学习过对应 TOFU 数据，不能仅因模型能够加载，就认为它适合验证该数据上的遗忘效果。
+
+\texttt{benchmark} 选择 TOFU，并分别指定 \texttt{forget05} 和 \texttt{retain95}。
+\texttt{registry} 的相对路径以 YAML 所在目录为基准；示例位于 \texttt{docs/book\_practice/}，因此使用 \texttt{../../configs/benchmarks.yaml}。如果把配置移到工具包根目录，应改为 \texttt{configs/benchmarks.yaml}。
+\texttt{prompt\_template: auto} 使用与网页相同的自动提示格式处理。
+
+\mypara{修改训练参数与方法参数}
+学习率、训练轮数、批大小、梯度累积和最大序列长度分别通过 \texttt{training.learning\_rate}、\texttt{epochs}、\texttt{batch\_size}、\texttt{gradient\_accumulation\_steps} 和 \texttt{max\_length} 调整。
+示例中的 \texttt{max\_steps: 20} 将训练限制为 20 次优化器更新，用于先验证运行流程；若要按一轮完整训练执行，应把它改为 0。最大步数大于 0 时，优先于轮数设置。
+\texttt{seed} 记录随机设置，\texttt{mixed\_precision: bf16} 要求运行环境支持 BF16。
+
+方法参数与这些通用训练参数分开填写。NPO 的 $\beta$ 位于 \texttt{method.objective.forget} 中的 \texttt{params.beta}；页面中的“保留强度”对应 \texttt{method.objective.retain} 中的 \texttt{weight}。
+例如，把保留项的 \texttt{weight} 从 1.0 改为 5.0，就提高了保留损失在总目标中的权重。这与 \texttt{update.lora.alpha} 不同，后者属于 LoRA 的参数设置。
+若比较不同保留强度，应保持初始模型、数据、步数预算和其他设置一致，并为各组填写不同输出目录。
+
+\texttt{update.mode: lora} 表示使用低秩适配，rank、alpha、dropout 和目标模块都填写在其下的 \texttt{lora} 中。
+切换为 RMU 时，除了改变方法名称，还必须改变更新方式与保留损失。配套的 \texttt{train\_rmu.yaml} 已作相应设置，主要区别如下：
+\begin{verbatim}
+method:
+  name: rmu
+  objective:
+    retain:
+      - name: activation_mse
+        weight: 1.0
+update:
+  mode: native_local
+  rmu:
+    layers: [5, 6, 7]
+    steering_coeff: 1.0
+\end{verbatim}
+这里由 RMU 的默认方法定义补充遗忘侧的表征干预目标，保留项采用表征 MSE；\texttt{layers} 指定参与更新的层，\texttt{steering\_coeff} 控制目标向量的尺度。
+该更新方式不使用 LoRA，不能只修改 \texttt{method.name} 就继续沿用 NPO 的整套更新设置。层号和目标模块的适用条件与前述 RMU 实践相同。
+
+\mypara{先检查配置，再启动训练}
+先按照本部分的环境准备步骤运行安装脚本，并激活 \texttt{unlearning-toolkit} 环境。下面的命令均从 \texttt{unlearning\_toolkit} 根目录执行：
+\begin{verbatim}
+unlearn resolve --config docs/book_practice/train_npo.yaml
+unlearn validate --config docs/book_practice/train_npo.yaml \
+  --config-only
+\end{verbatim}
+\texttt{resolve} 展示补全默认值后的配置，便于核对实际采用的数据划分、损失和输出路径。
+\texttt{validate --config-only} 检查配置与方法组合，不下载训练数据或加载模型。如果还需要在训练前检查数据，可去掉 \texttt{--config-only}：
+\begin{verbatim}
+unlearn validate --config docs/book_practice/train_npo.yaml
+\end{verbatim}
+这一步会加载所需数据，检查是否为空及其格式是否符合要求，首次使用 Hugging Face 数据时可能发生下载，但仍不加载模型权重。数据检查通过也不保证实际训练所需显存足够。
+
+确认配置和数据后，启动 NPO 训练：
+\begin{verbatim}
+CUDA_VISIBLE_DEVICES=0 unlearn train \
+  --config docs/book_practice/train_npo.yaml
+\end{verbatim}
+示例中的 0 应替换为本机可用 GPU 编号。命令行训练不会继承网页中的 GPU 勾选；本配置通过 \texttt{device\_map: auto} 在可见设备上放置模型，这不等同于启动数据并行训练。
+只有 \texttt{train} 才会实际加载模型、更新参数并保存产物。当前示例关闭自动评估，与网页训练的行为一致；需要比较遗忘效果时，再按照前一小节单独执行评估。
+
+运行 RMU 时使用另一份配置：
+\begin{verbatim}
+unlearn validate --config docs/book_practice/train_rmu.yaml \
+  --config-only
+CUDA_VISIBLE_DEVICES=0 unlearn train \
+  --config docs/book_practice/train_rmu.yaml
+\end{verbatim}
+两份配置都从同一个遗忘前模型出发，RMU 不接续 NPO 的训练结果。若要公平比较，应使用相同的数据、步数和评估条件，同时记录两种更新方式的显存与时间开销。
+未安装 \texttt{unlearn} 命令行入口时，可用 \texttt{python -m unlearning\_toolkit.cli} 替代各条命令中的 \texttt{unlearn}。
+
+\mypara{保存训练产物与实验设置}
+示例使用 \texttt{output.layout: direct}，模型或适配器直接写入 \texttt{output.root} 指定的目录。
+因此，NPO 和 RMU 的产物分别位于 \texttt{outputs/book\_npo\_cli/} 和 \texttt{outputs/book\_rmu\_cli/}，不再额外添加 \texttt{final/}。
+目录中还保存 \texttt{training\_config.yaml}、训练记录与结果文件，便于回看实际配置；NPO 的 LoRA 产物需要结合记录的基座模型加载，RMU 则保存完整模型。
+
+已有同名输出目录时，示例配置会报错，避免覆盖前一次实验。比较不同超参数时，应复制配置并修改 \texttt{output.root}；若希望在相同设置下重复运行，也可在 YAML 中设置 \texttt{output.collision: retrain}，由工具包选择带版本后缀的新目录。
+保留各次运行的 YAML 和对应产物，才能明确某个模型使用了哪组遗忘目标、保留强度与训练预算。

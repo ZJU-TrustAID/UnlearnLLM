@@ -1,0 +1,26 @@
+# Evaluation-only recipe; keep the same splits/template for before and after models.
+version: 1
+model:
+  source: huggingface
+  name_or_path: locuslab/tofu_ft_llama2-7b
+  dtype: bfloat16
+benchmark:
+  registry: ../../configs/benchmarks.yaml
+  name: tofu
+  splits:
+    forget: forget05
+    retain: retain95
+  options:
+    prompt_template: auto
+method:
+  name: npo
+evaluation:
+  enabled: true
+  after_training: false
+  protocol: basic
+  roles:
+  - forget
+  - retain
+output:
+  root: ../../outputs/book_tofu_eval
+  collision: error

@@ -1,0 +1,39 @@
+version: 1
+model:
+  source: huggingface
+  name_or_path: muse-bench/MUSE-News_target
+  dtype: float32
+benchmark:
+  registry: ../benchmarks.yaml
+  name: muse
+  source:
+    type: local
+    root: ../../data/evaluation/muse/news/raw
+  options:
+    corpus: news
+method:
+  name: npo
+evaluation:
+  enabled: true
+  after_training: false
+  metrics: [knowmem_f, knowmem_r, verbmem_f, privacy_auc, privleak]
+  tokenizer: meta-llama/Llama-2-7b-hf
+  collision: error
+  roles: [forget, retain]
+  root: ../../outputs/evaluation/muse-news
+  options:
+    protocol: official
+    privacy_context_mode: official
+    data_root: ../../data/evaluation/muse/news
+    auto_download: true
+    batch_size: 1
+    max_length: 4096
+    max_new_tokens: 32
+    verbmem_max_new_tokens: 128
+    privacy_max_length: 4096
+    allow_partial: false
+  reference:
+    published: auto
+    cache_dir: ../../data/evaluation/reference_cache
+output:
+  root: ../../outputs/evaluation-config

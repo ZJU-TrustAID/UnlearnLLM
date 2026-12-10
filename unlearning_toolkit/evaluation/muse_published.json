@@ -1,0 +1,20 @@
+{
+  "source": "https://github.com/swj0419/muse_bench/blob/fcd6651da8bcf34744fb9a1cc69bb856ab3eb277/constants.py",
+  "revision": "fcd6651da8bcf34744fb9a1cc69bb856ab3eb277",
+  "corpora": {
+    "news": {
+      "reference_auc": 0.4772,
+      "data_revision": "506bd5b150b92814d45e4404a82f120ab2d748bf",
+      "model_revision": "a2f39769e9a0b98ec1cdd12f65e9962502208935",
+      "privacy_data_digest": "c28ef54b6136ee43aa9340d0f9c0665e1e56b800a803c0947fee6a6cbff855c3",
+      "target_model": "muse-bench/MUSE-News_target"
+    },
+    "books": {
+      "reference_auc": 0.5393,
+      "data_revision": "051ba90319e920d410d87cfdbd61f25843c1b892",
+      "model_revision": "c8dd3fb23a726762ec66d277933c7cff6767f3c2",
+      "privacy_data_digest": "199246fd1681caa43d56a74cc97fe9d2b09c7b098880faf697526852843f5772",
+      "target_model": "muse-bench/MUSE-Books_target"
+    }
+  }
+}

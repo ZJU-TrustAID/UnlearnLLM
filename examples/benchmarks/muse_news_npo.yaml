@@ -1,0 +1,44 @@
+model:
+  source: huggingface
+  name_or_path: muse-bench/MUSE-News_target
+  dtype: bfloat16
+  device_map: auto
+benchmark:
+  name: muse
+  source:
+    type: huggingface
+    id: muse-bench/MUSE-News
+    config: raw
+    revision: main
+  splits:
+    forget: forget
+    retain: retain1
+  options:
+    corpus: news
+forget_loss:
+  name: npo
+  beta: 0.1
+  weight: 1.0
+retain_loss:
+  name: ce
+  weight: 1.0
+learning_rate: 2.0e-05
+epochs: 1
+batch_size: 1
+gradient_accumulation_steps: 1
+max_length: 512
+seed: 42
+gpus: []
+update:
+  mode: lora
+  lora:
+    rank: 16
+    alpha: 32
+    dropout: 0.05
+training:
+  mixed_precision: bf16
+evaluation: false
+output:
+  root: ../../outputs/muse_news_npo
+  layout: direct
+  collision: error

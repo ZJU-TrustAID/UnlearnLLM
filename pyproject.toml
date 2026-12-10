@@ -1,0 +1,46 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "unlearning-toolkit"
+version = "0.1.0"
+description = "Composable machine-unlearning experiment framework"
+requires-python = ">=3.10"
+dependencies = ["PyYAML>=6.0"]
+
+[project.optional-dependencies]
+model = [
+    "torch>=2.5",
+    "transformers>=4.51,<6",
+    "accelerate>=1",
+    "huggingface-hub>=0.30",
+]
+train = [
+    "datasets>=3.0",
+    "peft>=0.14",
+    "safetensors>=0.4",
+    "sentencepiece>=0.2",
+]
+eval = [
+    "lm-eval>=0.4",
+    "evaluate>=0.4",
+    "rouge-score>=0.1.2",
+    "scipy>=1.10",
+]
+test = ["pytest>=8"]
+
+[project.scripts]
+unlearning-docs = "unlearning_toolkit.docs_server:main"
+unlearn = "unlearning_toolkit.cli:main"
+unlearning-online = "unlearning_toolkit.online_server:main"
+
+[tool.setuptools.packages.find]
+include = ["unlearning_toolkit*"]
+
+[tool.setuptools.package-data]
+unlearning_toolkit = ["docs_static/*", "docs_examples/*.py", "online_static/*", "online_static/lang/*.js", "messages/*.json", "evaluation/*.json"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

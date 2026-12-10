@@ -1,0 +1,70 @@
+lang: en
+title: Machine Unlearning
+brief: TOFU / MUSE machine-unlearning training with GA, NPO, SimNPO, ME, DPO, IDK
+  and RMU, with saved training artifacts.
+models:
+- role: default
+  title: Base model
+params:
+- key: benchmark
+  title: Benchmark
+- key: muse_corpus
+  title: MUSE corpus
+- key: muse_source
+  title: MUSE data source
+- key: muse_forget_split
+  title: MUSE forget split
+- key: muse_retain_split
+  title: MUSE retain split
+- key: gpus
+  title: Visible GPUs (comma-separated; leave empty to inherit)
+- key: device_map
+  title: Model placement
+- key: method
+  title: Unlearning method
+- key: retain_loss
+  title: Retain loss (fixed MSE or disabled for RMU)
+- key: beta
+  title: Beta (NPO / SimNPO / DPO)
+- key: gamma
+  title: Gamma
+- key: refusal_path
+  title: Refusal JSONL (empty uses built-in data)
+- key: chosen_path
+  title: Preferred response JSONL (empty uses built-in refusals)
+- key: layers
+  title: RMU layer indices (zero-based)
+- key: retain_weight
+  title: Retain weight (Alpha)
+- key: steering_coeff
+  title: Steering coefficient
+- key: forget_split
+  title: Forget split
+- key: retain_split
+  title: Retain split
+- key: epochs
+  title: Training epochs
+- key: max_steps
+  title: Maximum optimization steps (0 runs all epochs)
+- key: batch_size
+  title: Batch size
+- key: gradient_accumulation_steps
+  title: Gradient accumulation steps
+- key: learning_rate
+  title: Learning rate
+- key: max_length
+  title: Maximum sequence length
+- key: lr_scheduler_type
+  title: Learning rate scheduler
+- key: warmup_ratio
+  title: Warmup ratio
+- key: lora
+  title: Enable LoRA (not supported by RMU)
+- key: lora_rank
+  title: LoRA rank
+- key: lora_alpha
+  title: LoRA alpha
+- key: lora_dropout
+  title: LoRA dropout
+- key: output_root
+  title: 'Output directory (default: model-path/unlearn/method)'

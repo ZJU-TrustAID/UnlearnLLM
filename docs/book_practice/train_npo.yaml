@@ -1,0 +1,56 @@
+version: 1
+model:
+  source: huggingface
+  name_or_path: locuslab/tofu_ft_llama2-7b
+  dtype: bfloat16
+  device_map: auto
+  reference:
+    mode: initial_model
+benchmark:
+  registry: ../../configs/benchmarks.yaml
+  name: tofu
+  splits:
+    forget: forget05
+    retain: retain95
+  options:
+    prompt_template: auto
+method:
+  name: npo
+  objective:
+    forget:
+    - name: npo
+      weight: 1.0
+      params:
+        beta: 0.1
+    retain:
+    - name: ce
+      weight: 1.0
+update:
+  mode: lora
+  lora:
+    rank: 16
+    alpha: 32
+    dropout: 0.05
+    target_modules:
+    - q_proj
+    - k_proj
+    - v_proj
+    - o_proj
+training:
+  seed: 0
+  epochs: 1
+  max_steps: 20
+  batch_size: 1
+  gradient_accumulation_steps: 1
+  learning_rate: 2.0e-05
+  max_length: 512
+  lr_scheduler_type: constant
+  warmup_ratio: 0.0
+  mixed_precision: bf16
+evaluation:
+  enabled: false
+  after_training: false
+output:
+  root: ../../outputs/book_npo_cli
+  layout: direct
+  collision: error

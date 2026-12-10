@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title data-text="ui.machine.unlearning.training.workbench"></title>
+  <link rel="stylesheet" href="styles.css"><script src="app.js?v=local-model-default-1" defer></script>
+
+  <script src="lang/zh.js"></script>
+  <script src="lang/en.js"></script>
+  <script src="lang/shared.js"></script>
+  <script src="lang.js" data-toolkit="unlearning" data-health="api/health"></script>
+  <script>if (embedded()) document.documentElement.classList.add("hub-embedded");</script>
+  <script>
+    if(new URLSearchParams(location.search).get('reset')==='1'){
+      for(const key of ['unlearning.training.v1','envcard.unlearning.v1','hub.env.unlearning.v1']){
+        try{localStorage.removeItem(key);}catch{}
+      }
+    }
+  </script>
+  <script src="page-lang.js" defer></script>
+</head>
+<body>
+<header class="standalone-header" id="standalone-header">
+  <h1 data-text="app.header_title"></h1>
+  <div class="standalone-actions"><button id="standalone-reset" type="button" data-text="app.reset"></button><span id="language-switch"></span></div>
+</header>
+<main class="console-shell" data-text-aria-label="ui.machine.unlearning.training.workbench.26">
+  <form id="config-form" class="console-grid">
+    <details class="panel environment-panel" id="environment-panel" open>
+      <summary class="environment-heading"><span class="section-no">01</span><span class="panel-title" data-text="ui.environment"></span><span class="fold-arrow" aria-hidden="true">▾</span></summary>
+      <fieldset><legend class="sr-only" data-text="ui.model.and.runtime.environment"></legend>
+        <div class="fields environment-model-fields">
+          <label class="field" for="model-source"><span data-text="ui.model.source"></span><select id="model-source"><option value="local" selected data-text="ui.local.checkpoint"></option><option value="huggingface">Hugging Face ID</option></select></label>
+          <div class="field" id="model-field"><label id="model-label" for="model"></label><span class="model-combobox"><input id="model" value="" required autocomplete="off"><button id="model-options-toggle" type="button" aria-expanded="false" data-text-aria-label="ui.expand.local.model.list">▾</button></span><span id="model-options" class="model-options" hidden></span></div>
+        </div>
+        <div class="label-row"><h3 data-text="ui.visible.gpus"></h3><button type="button" id="refresh-gpus" class="text-button" data-text="ui.refresh"></button></div>
+        <div id="gpu-list" class="gpu-list"><p class="empty-state" data-text="ui.loading.gpus"></p></div>
+        <p class="field-hint" data-text="ui.leave.all.gpus.unchecked.to.inherit.the.service.device.setti"></p>
+        <input id="device" type="hidden" value="auto"><input id="dtype" type="hidden" value="bfloat16"><input id="seed" type="hidden" value="0">
+      </fieldset>
+    </details>
+    <div class="workbench-columns">
+      <div class="workbench-column">
+        <section class="panel control-sidebar">
+          <div class="panel-heading"><h2><span class="section-no">02</span><span data-text="ui.unlearning.method"></span></h2><a class="method-guide" href="guide/" target="_blank" rel="noopener" data-text="ui.toolkit.guide"></a></div>
+          <nav class="workflow-cards" data-text-aria-label="ui.unlearning.method">
+            <button type="button" class="workflow-card active" data-method="npo" aria-pressed="true"><strong>NPO</strong></button>
+            <button type="button" class="workflow-card" data-method="ga" aria-pressed="false"><strong>GA</strong></button>
+            <button type="button" class="workflow-card" data-method="simnpo" aria-pressed="false"><strong>SimNPO</strong></button>
+            <button type="button" class="workflow-card" data-method="me" aria-pressed="false"><strong>ME</strong></button>
+            <button type="button" class="workflow-card" data-method="dpo" aria-pressed="false"><strong>DPO</strong></button>
+            <button type="button" class="workflow-card" data-method="idk" aria-pressed="false"><strong>IDK</strong></button>
+            <button type="button" class="workflow-card" data-method="rmu" aria-pressed="false"><strong>RMU</strong></button>
+          </nav>
+          <fieldset id="retain-loss" class="retain-loss-field">
+            <legend data-text="ui.retain.loss"></legend>
+            <div class="workflow-cards" data-text-aria-label="ui.retain.loss">
+              <button type="button" class="workflow-card active" data-retain-loss="ce" aria-pressed="true"><strong>CE</strong></button>
+              <button type="button" class="workflow-card" data-retain-loss="kl" aria-pressed="false"><strong>KL</strong></button>
+              <button type="button" class="workflow-card" data-retain-loss="none" aria-pressed="false"><strong data-text="ui.retain.none"></strong></button>
+              <button type="button" class="workflow-card" data-retain-loss="activation_mse" aria-pressed="false" hidden disabled><strong data-text="ui.representation.mse"></strong></button>
+            </div>
+          </fieldset>
+        </section>
+        <section class="panel data-panel">
+          <div class="panel-heading"><h2><span class="section-no">03</span><span data-text="ui.training.data"></span><span class="dataset-model-note" data-text="ui.for.tofu.and.muse.choose.a.model.fine.tuned.on.the.correspon"></span></h2></div>
+          <label class="field" for="benchmark">Benchmark<select id="benchmark"><option value="tofu">TOFU</option><option value="muse">MUSE</option></select></label>
+          <fieldset id="tofu-data" class="benchmark-fields"><legend class="sr-only" data-text="ui.tofu.data"></legend>
+            <div class="fields two-col">
+              <label class="field" for="forget-split"><span data-text="ui.forget.split"></span><select id="forget-split"><option>forget01</option><option selected>forget05</option><option>forget10</option></select></label>
+              <label class="field" for="retain-split"><span data-text="ui.retain.split"></span><select id="retain-split"><option>retain99</option><option selected>retain95</option><option>retain90</option></select></label>
+            </div>
+          </fieldset>
+          <fieldset id="muse-data" class="benchmark-fields" hidden disabled><legend class="sr-only" data-text="ui.muse.data"></legend>
+            <label class="field" for="muse-corpus"><span data-text="ui.corpus"></span><select id="muse-corpus"><option value="news">News</option><option value="books">Books</option></select></label>
+            <div class="fields two-col benchmark-fields">
+              <label class="field" for="muse-forget-split"><span data-text="ui.forget.split"></span><select id="muse-forget-split"><option value="forget">forget</option></select></label>
+              <label class="field" for="muse-retain-split"><span data-text="ui.retain.split"></span><select id="muse-retain-split"><option value="retain1">retain1</option><option value="retain2">retain2</option></select></label>
+            </div>
+            <p class="field-hint" data-text="ui.choose.a.model.trained.on.the.corresponding.news.books.corpu"></p>
+          </fieldset>
+        </section>
+      </div>
+      <div class="workbench-column">
+        <section class="panel common-parameters-panel">
+          <div class="panel-heading"><h2><span class="section-no">04</span><span data-text="ui.common.parameters"></span></h2></div>
+          <div class="fields three-col">
+            <label class="field" for="epochs"><span data-text="ui.epochs"></span><input id="epochs" type="number" min="0.01" step="any" value="1" required></label>
+            <label class="field" for="batch-size"><span data-text="ui.batch.size"></span><input id="batch-size" type="number" min="1" step="1" value="1" required></label>
+            <label class="field" for="learning-rate"><span data-text="ui.learning.rate"></span><input id="learning-rate" type="number" min="0.0000000001" step="any" value="0.00002" required></label>
+            <label class="field" for="max-length"><span data-text="ui.maximum.sequence.length"></span><input id="max-length" type="number" min="32" step="1" value="512" required></label>
+            <label class="field" for="gradient-accumulation"><span data-text="ui.gradient.accumulation.steps"></span><input id="gradient-accumulation" type="number" min="1" step="1" value="1" required></label>
+          </div>
+          <div class="lora-row">
+            <label class="check-field" for="lora"><input id="lora" type="checkbox" checked><span data-text="ui.enable.lora"></span></label>
+          <fieldset id="lora-settings" class="lora-settings"><legend class="sr-only" data-text="ui.lora.parameters"></legend><div class="fields three-col">
+            <label class="field" for="lora-rank">LoRA rank<input id="lora-rank" type="number" min="1" step="1" value="16" required></label>
+            <label class="field" for="lora-alpha">LoRA alpha<input id="lora-alpha" type="number" min="1" step="1" value="32" required></label>
+            <label class="field" for="lora-dropout">LoRA dropout<input id="lora-dropout" type="number" min="0" max="1" step="any" value="0.05" required></label>
+          </div></fieldset>
+          </div>
+          <details class="advanced-training"><summary data-text="ui.advanced.parameters"></summary><div class="fields three-col">
+            <label class="field" for="max-steps"><span data-text="ui.maximum.optimization.steps"></span><input id="max-steps" type="number" min="0" step="1" value="0" required></label>
+            <label class="field" for="scheduler"><span data-text="ui.learning.rate.scheduler"></span><select id="scheduler"><option>constant</option><option>linear</option><option>cosine</option></select></label>
+            <label class="field" for="warmup-ratio"><span data-text="ui.warmup.ratio"></span><input id="warmup-ratio" type="number" min="0" max="1" step="any" value="0" required></label>
+          </div></details>
+        </section>
+        <section class="panel method-parameters-panel">
+          <div class="panel-heading"><h2><span class="section-no">05</span><span data-text="ui.method.parameters"></span></h2><span id="method-label" class="panel-kicker">NPO</span></div>
+          <section class="objective-parameters" aria-labelledby="forget-parameters-title">
+            <h3 id="forget-parameters-title" data-text="ui.forget.objective"></h3>
+            <p id="forget-parameters-empty" class="empty-state" hidden data-text="ui.no.additional.parameters"></p>
+          <div class="preference-parameters">
+          <fieldset data-methods="npo simnpo dpo" class="method-settings"><legend class="sr-only" data-text="ui.preference.parameters"></legend>
+            <label class="field" for="beta">Beta<input id="beta" type="number" min="0.0000000001" step="any" value="0.1" required></label>
+          </fieldset>
+          <fieldset data-methods="simnpo" class="method-settings" hidden disabled><legend class="sr-only" data-text="ui.simnpo.parameters"></legend>
+            <label class="field" for="gamma">Gamma<input id="gamma" type="number" step="any" value="0" required></label>
+          </fieldset>
+          </div>
+          <fieldset data-methods="idk" class="method-settings" hidden disabled><legend class="sr-only" data-text="ui.refusal.data"></legend>
+            <label class="field" for="refusal-path"><span data-text="ui.refusal.jsonl.path"></span><input id="refusal-path" data-text-placeholder="ui.leave.empty.to.use.built.in.refusal.data"></label>
+          </fieldset>
+          <fieldset data-methods="dpo" class="method-settings" hidden disabled><legend class="sr-only" data-text="ui.preference.data"></legend>
+            <label class="field" for="chosen-path"><span data-text="ui.preferred.response.jsonl.path"></span><input id="chosen-path" data-text-placeholder="ui.leave.empty.to.use.built.in.refusal.data"></label>
+          </fieldset>
+          <fieldset data-methods="rmu" class="rmu-settings" hidden disabled><legend class="sr-only" data-text="ui.rmu.parameters"></legend>
+            <div class="fields two-col">
+              <label class="field" for="layers"><span data-text="ui.layer.indices.zero.based"></span><input id="layers" value="5,6,7" required pattern="\s*[0-9]+(\s*,\s*[0-9]+)*\s*" data-text-title="ui.enter.unique.layer.indices.in.ascending.order.e.g.5.6.7"></label>
+              <label class="field" for="steering-coeff"><span data-text="ui.steering.coefficient"></span><input id="steering-coeff" type="number" min="0" step="any" value="1" required></label>
+            </div>
+            <p class="field-hint" data-text="ui.rmu.does.not.use.lora.layer.indices.must.be.unique.in.ascend"></p>
+          </fieldset>
+          </section>
+          <section class="objective-parameters" aria-labelledby="retain-parameters-title">
+            <h3 id="retain-parameters-title" data-text="ui.retain.objective"></h3>
+          <label class="field" for="retain-weight"><span data-text="ui.retain.weight.alpha"></span><input id="retain-weight" type="number" min="0" step="any" value="1" required></label>
+          </section>
+        </section>
+      </div>
+    </div>
+    <section class="panel output-field">
+      <div class="panel-heading"><h2><label for="output-root"><span class="section-no">06</span><span data-text="ui.output.directory"></span></label></h2><button type="button" id="reset-output" class="text-button" hidden data-text="ui.restore.default"></button></div>
+      <input id="output-root" class="output-input" value="" data-text-placeholder="ui.current.model.path.unlearn.method">
+    </section>
+    <section class="panel control-panel">
+      <div class="execution-toolbar">
+        <div class="panel-heading"><h2><span class="section-no">07</span><span data-text="ui.run.controls"></span></h2></div>
+        <div id="run-state" class="run-state" role="status" aria-live="polite"><strong data-text="ui.connecting"></strong><small class="sr-only" data-text="ui.loading.job.status"></small></div>
+        <div class="actions"><button type="button" id="validate" class="button" disabled data-text="ui.validate.configuration"></button><button type="button" id="start" class="button primary" disabled data-text="ui.start.training"></button><button type="button" id="stop" class="button danger" disabled data-text="ui.stop.training"></button></div>
+      </div>
+      <p id="action-message" class="action-message" role="status"></p><p id="action-error" class="error" role="alert" hidden></p><p id="header-status" class="connection" data-text="ui.connecting.to.the.service"></p>
+    </section>
+    <section class="panel log-panel">
+      <div class="panel-heading"><h2><span class="section-no">08</span><span data-text="ui.run.logs"></span></h2><span class="panel-kicker" id="log-kicker">IDLE</span></div>
+      <div class="log-toolbar"><span id="job-id" data-text="ui.no.job.yet"></span><button type="button" id="clear" class="text-button" data-text="ui.clear.view"></button></div>
+      <pre id="logs" class="log-output" data-text="ui.training.logs.will.appear.here.after.you.start.a.run"></pre>
+    </section>
+    <section class="panel result-panel">
+      <div class="panel-heading"><h2><span class="section-no">09</span><span data-text="ui.run.results"></span></h2></div>
+      <p id="result-text" data-text="ui.not.started"></p>
+      <dl id="run-details" class="run-details" hidden><div><dt data-text="ui.job"></dt><dd id="result-job">—</dd></div><div><dt data-text="ui.elapsed.time"></dt><dd id="result-duration">—</dd></div><div><dt data-text="ui.training.configuration"></dt><dd id="result-config">—</dd></div><div><dt data-text="ui.training.output.directory"></dt><dd id="result-output">—</dd></div></dl>
+      <details class="config-preview"><summary data-text="ui.view.current.configuration"></summary><div class="preview-toolbar"><span data-text="ui.current.form.json"></span><button type="button" id="copy" class="text-button" data-text="ui.copy.json"></button></div><pre id="preview">{}</pre></details>
+    </section>
+  </form>
+</main>
+</body>
+</html>

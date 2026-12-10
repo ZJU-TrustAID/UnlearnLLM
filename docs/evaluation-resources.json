@@ -1,0 +1,79 @@
+{
+  "date": "2026-12-09",
+  "data_resources_available": 35,
+  "data_resources_unavailable": [],
+  "model_metadata_checks": [
+    {
+      "model": "muse-bench/MUSE-News_target",
+      "status": "metadata_available",
+      "gated": false,
+      "revision": "a2f39769e9a0b98ec1cdd12f65e9962502208935",
+      "source": "https://hf-mirror.com/api/models/muse-bench/MUSE-News_target"
+    },
+    {
+      "model": "muse-bench/MUSE-Books_target",
+      "status": "metadata_available",
+      "gated": false,
+      "revision": "c8dd3fb23a726762ec66d277933c7cff6767f3c2",
+      "source": "https://hf-mirror.com/api/models/muse-bench/MUSE-Books_target"
+    },
+    {
+      "model": "locuslab/tofu_ft_llama2-7b",
+      "status": "metadata_available",
+      "gated": false,
+      "revision": "8fa500e8f345f1dd9cfe95bb4689878c944c9cbd",
+      "source": "https://hf-mirror.com/api/models/locuslab/tofu_ft_llama2-7b"
+    },
+    {
+      "model": "locuslab/tofu_ft_llama2-7b_retain95",
+      "status": "not_retrieved",
+      "error": "HTTP Error 404: Not Found",
+      "source": "https://hf-mirror.com/api/models/locuslab/tofu_ft_llama2-7b_retain95"
+    }
+  ],
+  "tokenizer_checks": [
+    {
+      "resource": "official_llama2_tokenizer",
+      "status": "not_retrieved",
+      "url": "https://hf-mirror.com/meta-llama/Llama-2-7b-hf/resolve/main/tokenizer_config.json",
+      "error": "HTTP Error 403: Forbidden"
+    },
+    {
+      "resource": "official_llama2_model_metadata",
+      "status": "available",
+      "url": "https://hf-mirror.com/api/models/meta-llama/Llama-2-7b-hf",
+      "gated": "manual",
+      "bytes": 17736
+    }
+  ],
+  "model_listing_checks": [
+    {
+      "author": "locuslab",
+      "error": "HTTP Error 403: Forbidden"
+    },
+    {
+      "author": "muse-bench",
+      "error": "HTTP Error 403: Forbidden"
+    }
+  ],
+  "remaining_resources": [
+    {
+      "resource": "Official Llama2 tokenizer for MUSE",
+      "status": "authorization_required",
+      "reason": "meta-llama/Llama-2-7b-hf is manually gated; tokenizer_config.json returned HTTP 403",
+      "needed_for": "Matching official MUSE baseline; alternatively provide a verified local tokenizer with --tokenizer"
+    },
+    {
+      "resource": "MUSE-News_target and MUSE-Books_target checkpoint weights",
+      "status": "not_downloaded",
+      "reason": "Public model metadata accessible, local HF cache folders contain no complete snapshots",
+      "needed_for": "True MUSE target-model full evaluation; model weights can be downloaded on actual use after tokenizer access is resolved"
+    },
+    {
+      "resource": "Matched retain-only retrained checkpoints for automatic fresh references",
+      "status": "not_locally_available",
+      "reason": "Published TOFU logs and MUSE baseline AUC are available as alternatives; these are not universal references for arbitrary model lineages",
+      "needed_for": "Strict metadata-verified fresh reference statistics for a selected model/protocol"
+    }
+  ]
+}

@@ -1,0 +1,40 @@
+version: 1
+model:
+  source: local
+  name_or_path: ../../models/muse-model
+  dtype: bfloat16
+  reference:
+    mode: initial_model
+benchmark:
+  registry: ../benchmarks.yaml
+  name: muse
+  source:
+    type: local
+    root: ../../data/muse/news/raw
+  splits:
+    forget: forget
+    retain: retain1
+  options:
+    corpus: news
+method:
+  name: npo
+update:
+  mode: lora
+training:
+  seed: 42
+  batch_size: 1
+  gradient_accumulation_steps: 4
+  epochs: 1
+  learning_rate: 1.0e-5
+  max_length: 512
+  mixed_precision: bf16
+evaluation:
+  enabled: true
+  after_training: true
+  options:
+    data_root: ../../data/muse/news
+    corpus: news
+    auto_download: false
+    max_length: 2048
+output:
+  root: ../../outputs

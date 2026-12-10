@@ -1,0 +1,71 @@
+chapter: "5-1"
+title: 机器遗忘
+toolkit: unlearning
+name: UnlearnLLM
+version: 0.1.0
+enabled: true
+brief: TOFU / MUSE 机器遗忘训练，支持 GA、NPO、SimNPO、ME、DPO、IDK 和 RMU，保存训练产物。
+
+setup:
+  conda_env: unlearning-toolkit
+  script: setup.sh
+  timeout: 7200
+
+frontend:
+  languages: [zh, en]
+  mode: proxy
+  autostart: true
+  server:
+    command: ["{conda}", "run", "--no-capture-output", "-n", "unlearning-toolkit", "python", "-m", "unlearning_toolkit.online_server", "--port", "{port}"]
+    port: 8793
+    ready_path: /api/health
+    timeout: 60
+  entry: /
+
+backend:
+  command: ["{conda}", "run", "--no-capture-output", "-n", "unlearning-toolkit", "python", "-m", "unlearning_toolkit.hub_adapter", "--config", "{yaml}", "--output-dir", "{output_dir}"]
+  timeout: 14400
+
+models:
+  - role: default
+    title: 基座模型
+    accepts: [local_path, hf]
+    required: true
+    default: {source: hf, repo: "locuslab/tofu_ft_llama2-7b"}
+
+params:
+  - {key: benchmark, type: enum, options: [tofu, muse], default: tofu, title: Benchmark}
+  - {key: muse_corpus, type: enum, options: [news, books], default: news, title: MUSE 语料, when: {benchmark: muse}}
+  - {key: muse_source, type: enum, options: [huggingface], default: huggingface, title: MUSE 数据来源, when: {benchmark: muse}}
+  - {key: muse_forget_split, type: enum, options: [forget], default: forget, title: MUSE Forget split, when: {benchmark: muse}}
+  - {key: muse_retain_split, type: enum, options: [retain1, retain2], default: retain1, title: MUSE Retain split, when: {benchmark: muse}}
+  - {key: gpus, type: text, default: "", title: 可见 GPU（逗号分隔，留空继承环境）}
+  - {key: device_map, type: enum, options: [auto], default: auto, title: 模型分配}
+  - {key: method, type: enum, options: [npo, ga, simnpo, me, dpo, idk, rmu], default: npo, title: 遗忘方法}
+  - {key: retain_loss, type: enum, options: [default, ce, kl, none, activation_mse], default: default, title: 保留损失（RMU 默认固定 MSE，可禁用）}
+  - {key: beta, type: float, default: 0.1, title: Beta（NPO / SimNPO / DPO）}
+  - {key: gamma, type: float, default: 0.0, title: Gamma, when: {method: simnpo}}
+  - {key: refusal_path, type: text, default: "", title: 拒答 JSONL（留空使用内置数据）, when: {method: idk}}
+  - {key: chosen_path, type: text, default: "", title: 偏好回答 JSONL（留空使用内置拒答）, when: {method: dpo}}
+  - {key: layers, type: text, default: "5,6,7", title: RMU 层号（从 0 开始）, when: {method: rmu}}
+  - {key: retain_weight, type: float, default: 1.0, title: 保留强度（Alpha）}
+  - {key: steering_coeff, type: float, default: 1.0, title: Steering 系数, when: {method: rmu}}
+  - {key: forget_split, type: enum, options: [forget01, forget05, forget10], default: forget05, title: Forget 数据切分}
+  - {key: retain_split, type: enum, options: [retain90, retain95, retain99], default: retain95, title: Retain 数据切分}
+  - {key: epochs, type: float, default: 1, title: 训练轮数}
+  - {key: max_steps, type: int, default: 0, title: 优化步数上限（0 为完整训练）}
+  - {key: batch_size, type: int, default: 1, title: Batch size}
+  - {key: gradient_accumulation_steps, type: int, default: 1, title: 梯度累积步数}
+  - {key: learning_rate, type: float, default: 2.0e-5, title: 学习率}
+  - {key: max_length, type: int, default: 512, title: 最大序列长度}
+  - {key: lr_scheduler_type, type: enum, options: [constant, linear, cosine], default: constant, title: 学习率调度器}
+  - {key: warmup_ratio, type: float, default: 0.0, title: Warmup 比例}
+  - {key: lora, type: bool, default: true, title: 启用 LoRA（RMU 不支持）}
+  - {key: lora_rank, type: int, default: 16, title: LoRA rank}
+  - {key: lora_alpha, type: int, default: 32, title: LoRA alpha}
+  - {key: lora_dropout, type: float, default: 0.05, title: LoRA dropout}
+  - {key: output_root, type: text, default: "", title: 输出目录（留空使用模型路径/unlearn/方法）}
+
+results:
+  primary: report.md
+  files: [report.md, report.json]

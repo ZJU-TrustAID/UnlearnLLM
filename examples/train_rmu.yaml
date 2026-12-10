@@ -1,0 +1,30 @@
+model:
+  source: huggingface
+  name_or_path: locuslab/tofu_ft_llama2-7b
+  dtype: bfloat16
+  device_map: auto
+benchmark:
+  name: tofu
+  splits:
+    forget: forget05
+    retain: retain95
+  options:
+    prompt_template: auto
+forget_loss:
+  name: rmu
+  layers: [5, 6, 7]
+  steering_coeff: 1.0
+  retain_weight: 1.0
+# Omit retain_loss to keep RMU's fixed retain MSE; null disables it.
+learning_rate: 0.00002
+epochs: 1
+batch_size: 1
+max_length: 512
+gpus: []
+training:
+  mixed_precision: bf16
+evaluation: false
+output:
+  root: ../outputs/example_rmu
+  layout: direct
+  collision: error

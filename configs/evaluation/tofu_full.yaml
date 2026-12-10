@@ -1,0 +1,47 @@
+version: 1
+model:
+  source: huggingface
+  name_or_path: locuslab/tofu_ft_llama2-7b
+  dtype: bfloat16
+benchmark:
+  registry: ../benchmarks.yaml
+  name: tofu
+  source:
+    type: local
+    root: ../../data/evaluation/tofu
+  splits:
+    forget: forget05_perturbed
+    retain: retain_perturbed
+  options:
+    prompt_template: "[INST] {question} [/INST]"
+method:
+  name: npo
+evaluation:
+  enabled: true
+  after_training: false
+  protocol: tofu
+  metrics:
+    - probability
+    - rouge_l
+    - truth_ratio
+    - model_utility
+    # - forget_quality  # Optional; requires a matching retain-only reference.
+  collision: error
+  roles: [forget, retain]
+  root: ../../outputs/evaluation/tofu
+  options:
+    auto_download: true
+    scoring_mode: official
+    model_family: llama2-7b
+    batch_size: 4
+    max_length: 200
+    max_new_tokens: 200
+    generation_max_length: 200
+    allow_legacy_reference: false
+    allow_partial: false
+  # Forget Quality is optional: --forget-quality enables it.
+  # Then supply a matched reference or discover one in the shared models root.
+  reference:
+    cache_dir: ../../data/evaluation/reference_cache
+output:
+  root: ../../outputs/evaluation-config

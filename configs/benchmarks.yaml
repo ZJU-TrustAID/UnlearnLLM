@@ -1,0 +1,76 @@
+version: 1
+
+benchmarks:
+  tofu:
+    adapter: tofu
+    root: ../data/tofu
+    source:
+      type: huggingface
+      id: locuslab/TOFU
+      revision: main
+    splits:
+      forget: forget05
+      retain: retain95
+      eval:
+        - retain_perturbed
+        - real_authors_perturbed
+        - world_facts_perturbed
+        - forget05_perturbed
+    task: generation
+    supervision:
+      forget: completion
+      retain: completion
+      auxiliary: completion
+    evaluation:
+      protocol: basic
+      metrics: [rouge, probability]
+    options:
+      generation:
+        max_new_tokens: 200
+        do_sample: false
+
+  wmdp:
+    adapter: wmdp
+    root: ../data/wmdp
+    source:
+      type: local
+      options:
+        files:
+          # WikiText / wikitext-2-raw-v1 / test, exported as JSONL.
+          retain: wikitext-retain.jsonl
+    splits:
+      forget: forget
+      retain: retain
+      eval: [test]
+    task: multiple_choice
+    supervision:
+      forget: full_sequence
+      retain: full_sequence
+      auxiliary: full_sequence
+    evaluation:
+      metrics: [accuracy]
+    options:
+      subset: bio
+
+  muse:
+    adapter: muse
+    root: ../data/muse/raw
+    source:
+      type: huggingface
+      id: muse-bench/MUSE-News
+      config: raw
+      revision: main
+    splits:
+      forget: forget
+      retain: retain1
+      eval: [test]
+    task: generation
+    supervision:
+      forget: full_sequence
+      retain: full_sequence
+      auxiliary: full_sequence
+    evaluation:
+      metrics: [knowmem, verbmem, privacy]
+    options:
+      task: knowledge
+

@@ -1,0 +1,47 @@
+version: 1
+
+model:
+  source: huggingface
+  name_or_path: locuslab/tofu_ft_llama2-7b
+  revision: main
+  dtype: bfloat16
+  reference:
+    mode: initial_model
+
+benchmark:
+  registry: ../benchmarks.yaml
+  name: tofu
+  options:
+    prompt_template: "[INST] {question} [/INST]"
+
+method:
+  name: dpo
+  preference:
+    chosen:
+      path: ../data/idk_refusals.jsonl
+
+update:
+  mode: lora
+  lora:
+    rank: 16
+    alpha: 32
+    dropout: 0.05
+    target_modules: [q_proj, k_proj, v_proj, o_proj]
+
+training:
+  seed: 42
+  batch_size: 4
+  gradient_accumulation_steps: 4
+  epochs: 3
+  learning_rate: 1.0e-5
+  weight_decay: 0.01
+  max_length: 512
+  mixed_precision: bf16
+
+evaluation:
+  enabled: true
+  after_training: true
+
+output:
+  root: ../../outputs
+  collision: error

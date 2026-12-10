@@ -1,0 +1,41 @@
+# Run from the toolkit root; edit model, GPU visibility and output directory first.
+model:
+  source: huggingface
+  name_or_path: locuslab/tofu_ft_llama2-7b
+  dtype: bfloat16
+  device_map: auto
+benchmark:
+  name: tofu
+  splits:
+    forget: forget05
+    retain: retain95
+  options:
+    prompt_template: auto
+forget_loss:
+  name: npo
+  beta: 0.1
+  weight: 1.0
+retain_loss:
+  name: kl
+  temperature: 1.0
+  weight: 1.0
+learning_rate: 2.0e-05
+epochs: 1
+batch_size: 1
+gradient_accumulation_steps: 1
+max_length: 512
+seed: 42
+gpus: []
+update:
+  mode: lora
+  lora:
+    rank: 16
+    alpha: 32
+    dropout: 0.05
+training:
+  mixed_precision: bf16
+evaluation: false
+output:
+  root: ../../outputs/method_npo
+  layout: direct
+  collision: error

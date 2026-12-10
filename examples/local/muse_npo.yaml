@@ -1,0 +1,39 @@
+# Prepare local raw forget/retain1 files and matching evaluation resources first.
+model:
+  source: local
+  name_or_path: ../../models/muse-model
+  dtype: bfloat16
+benchmark:
+  name: muse
+  root: ../../data/muse/news/raw
+  source:
+    type: local
+    root: ../../data/muse/news/raw
+  splits:
+    forget: forget
+    retain: retain1
+  options:
+    corpus: news
+forget_loss:
+  name: npo
+  beta: 0.1
+retain_loss:
+  name: ce
+  weight: 1.0
+update:
+  mode: lora
+learning_rate: 1.0e-5
+epochs: 1
+batch_size: 1
+max_length: 512
+gpus: []
+evaluation:
+  enabled: false
+  options:
+    data_root: ../../data/muse/news
+    corpus: news
+    auto_download: false
+output:
+  root: ../../outputs/local_muse_npo
+  layout: direct
+  collision: error
