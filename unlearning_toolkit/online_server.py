@@ -17,6 +17,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import yaml
 
+from . import __version__
 from .lang import tr, request_lang, request_context, current_lang, lang_env, env_lang
 from .config import load_experiment
 from .training_config import build_training_config
@@ -151,7 +152,7 @@ class Handler(BaseHTTPRequestHandler):
     def _get(self):
         path = urlsplit(self.path).path
         if path in {"/api/health", "/guide/api/health"}:
-            self.send_json({"status": "ok", "service": "unlearning-online", "languages": ["zh", "en"], "default_lang": env_lang(), "visible_devices": os.environ.get("CUDA_VISIBLE_DEVICES")})
+            self.send_json({"status": "ok", "service": "unlearning-online", "version": __version__, "languages": ["zh", "en"], "default_lang": env_lang(), "visible_devices": os.environ.get("CUDA_VISIBLE_DEVICES")})
             return
         if path == "/guide/api/docs":
             self.send_json(build_catalog())
@@ -207,7 +208,7 @@ class Handler(BaseHTTPRequestHandler):
             except Exception as exc:
                 self.send_json({"error": str(exc)}, 500)
             return
-        static = {"/": "index.html", "/index.html": "index.html", "/app.js": "app.js", "/styles.css": "styles.css"}
+        static = {"/": "index.html", "/index.html": "index.html", "/app.js": "app.js", "/styles.css": "styles.css", "/update-check.js": "update-check.js"}
         guide = {"/guide/": "index.html", "/guide/index.html": "index.html", "/guide/guide.css": "guide.css"}
         # Both the console and guide consume the same packaged language files.
         language_assets = ("lang.js", "lang/zh.js", "lang/en.js", "lang/shared.js", "page-lang.js")

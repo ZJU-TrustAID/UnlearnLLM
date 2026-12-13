@@ -26,6 +26,16 @@ conda activate unlearning-toolkit
 
 本地模型、数据、参考资源和输出目录均支持相对路径；YAML 按文件所在目录解析，Python 显式参数按创建实例时的工作目录解析，网页按工具包根目录解析。部署和目录迁移示例见[相对路径指南](docs/relative-paths.md)。
 
+## 更新本章
+
+激活 `unlearning-toolkit` 环境后，在仓库根目录执行：
+
+```bash
+python scripts/one_click_update.py --component unlearning
+```
+
+脚本只在 `main` 分支、工作区没有未提交修改且 `origin` 指向本仓库时执行 `git fetch` 和 `git merge --ff-only`，随后在当前 Python 环境补装依赖（`pip install -e ".[model,train,test]"`）；不会 stash、reset 或强制拉取。更新后重启正在运行的服务。在线演示页右下角的版本按钮只检查版本，更新仍需执行上述命令；也可以手动 `git pull` 后重新运行 `bash setup.sh`。
+
 ## 可选的遗忘与保留目标
 
 ### 遗忘损失 `forget_loss`

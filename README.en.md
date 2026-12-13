@@ -24,6 +24,16 @@ Models may be local directories or Hugging Face IDs. CLI/Python use the HF cache
 
 Local model, data, reference and output paths may be relative. YAML paths use the YAML directory; explicit Python paths use the working directory when the instance is created; web paths use the toolkit root. See the [portable deployment guide](docs/relative-paths.md) and [local TOFU](examples/local/tofu_npo.yaml) / [MUSE](examples/local/muse_npo.yaml) YAML examples.
 
+## Updating This Chapter
+
+With the `unlearning-toolkit` environment active, run from the repository root:
+
+```bash
+python scripts/one_click_update.py --component unlearning
+```
+
+The script runs `git fetch` and `git merge --ff-only` only on the `main` branch, with a clean worktree and an `origin` that points to this repository, and then installs missing dependencies into the current Python environment (`pip install -e ".[model,train,test]"`). It never stashes, resets, or force-pulls. Restart any running service afterwards. The version button in the bottom-right corner of the workbench only checks the version; updating still takes the command above, or a manual `git pull` followed by `bash setup.sh`.
+
 ## Available Forget and Retain Objectives
 
 ### Forget objectives
