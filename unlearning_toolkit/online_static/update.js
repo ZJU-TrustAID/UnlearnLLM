@@ -1,33 +1,13 @@
-/* update.js — 版本角标与更新提醒（各章节前端独立运行，与 hub 解耦）。
- * 远端唯一事实源是仓库根 versions.json（main 分支）：官网版本代理优先（官网服务器代拉并统计拉取次数），
- * 不可达时回退 raw.githubusercontent / jsdelivr 直连；CHANGELOG 与 Releases 链接始终直连 GitHub。
- * 无网络时静默降级为普通版本角标，点角标可手动重查。
- * 测试钩子：localStorage["update.test.local"] / ["update.test.remote"] 可分别强制本地 / 远端版本号。
- * 样式（.tupd-*）见同目录 styles.css。
- * 文案走 lang.js 的词典（lang/shared.js 提供 update.* 的中英文；弹窗标题用各章词典的 app.header_title）：
- * 页面需先加载 lang.js；未加载时原样显示键名。英文界面读 CHANGELOG.en.md，没有时回退中文文件。 */
+/* Version checks and release notes use the local Python backend. */
 "use strict";
 
 (function () {
-  // ↓ 本章差异点：组件键（versions.json 的键）、CHANGELOG 路径、本地版本接口。
+  // ↓ 本章差异点：组件键和本地版本接口。
   const COMPONENT = "unlearning";
-  const CHANGELOG_PATH = "CHANGELOG.md";
   const VERSION_API = "api/health";
   const VERSION_KEY = "version";
 
   const REPO = "ZJU-TrustAID/UnlearnLLM";
-  const UPDATE_SITE = "https://trustllm.trustaid.net";
-  const TIMEOUT_MS = 5000;
-  const GITHUB_SOURCES = (path) => [
-    `https://raw.githubusercontent.com/${REPO}/main/${path}`,
-    `https://cdn.jsdelivr.net/gh/${REPO}@main/${path}`,
-  ];
-  // 版本号优先走官网代理（官网按组件与本地版本统计拉取次数）；官网不可达时检查失败，不绕过官网。
-  const VERSION_SOURCES = () => [
-    `${UPDATE_SITE}/api/toolkit/versions/?c=${COMPONENT}&i=${encodeURIComponent(installId())}` +
-      (localVersion ? `&v=${encodeURIComponent(localVersion)}` : ""),
-  ];
-
   let localVersion = "";
   let latest = null;
   let pill = null;
@@ -39,11 +19,6 @@
   }
   const request = (url, options) => (typeof apiFetch === "function" ? apiFetch(url, options) : fetch(url, options));
 
-  /* 当前语言的更新日志：文件名后缀由 lang.js 统一处理（CHANGELOG.en.md）；取不到时回退中文文件。 */
-  function changelogPaths() {
-    const localized = typeof localizedFile === "function" ? localizedFile(CHANGELOG_PATH) : CHANGELOG_PATH;
-    return localized === CHANGELOG_PATH ? [CHANGELOG_PATH] : [localized, CHANGELOG_PATH];
-  }
 
   // 匿名安装 ID：cookie 在同一主机的不同端口间共享，localStorage 仅作回退；
   // 只用于官网去重计数，不包含设备信息。清除 cookie 会生成新 ID。
@@ -81,33 +56,53 @@
     return true;
   }
 
-  async function fetchWithTimeout(url, timeoutMs) {
-    const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(timeoutMs) });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    return response;
+  const updateEnglish = () => document.documentElement.lang.startsWith("en");
+  let checkError = "";
+
+  async function updateMetadata(path, params) {
+    const response = await fetch("api/" + path + "?" + new URLSearchParams(params), {
+      cache: "no-store", signal: AbortSignal.timeout(20000),
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "SITE_ERROR");
+    return data;
   }
 
   async function fetchLatestVersion() {
     const forced = localStorage.getItem("update.test.remote");
     if (forced) return forced;
-    for (const url of VERSION_SOURCES()) {
-      try {
-        const data = await (await fetchWithTimeout(url, TIMEOUT_MS)).json();
-        if (data && typeof data[COMPONENT] === "string" && data[COMPONENT]) return data[COMPONENT];
-      } catch (err) { /* 尝试下一个镜像 */ }
+    try {
+      const data = await updateMetadata("check-update", { i: installId(), v: localVersion });
+      if (!data[COMPONENT]) throw new Error("MISSING_VERSION");
+      return data[COMPONENT];
+    } catch (err) {
+      const messages = {
+        SITE_TIMEOUT: ["连接官网超时，请检查服务器代理", "Website timed out. Check the server proxy."],
+        SITE_UNREACHABLE: ["服务器无法连接官网", "The server cannot reach the website."],
+        SITE_ERROR: ["官网版本服务暂时不可用", "Version service unavailable."],
+        MISSING_VERSION: ["未获取到此组件的版本", "Component version unavailable."],
+      };
+      checkError = (messages[err.message] || ["无法连接工具包后端", "Cannot reach the toolkit server."])[updateEnglish() ? 1 : 0];
+      return null;
     }
-    return null;
   }
 
-  async function fetchChangelog() {
-    for (const path of changelogPaths()) {
-      for (const url of GITHUB_SOURCES(path)) {
-        try {
-          return await (await fetchWithTimeout(url, TIMEOUT_MS * 2)).text();
-        } catch (err) { /* 尝试下一个镜像 */ }
-      }
+  async function loadReleaseNotes(box, from, to) {
+    const en = updateEnglish();
+    box.textContent = en ? "Loading…" : "正在加载更新日志…";
+    try {
+      const data = await updateMetadata("changelog", { from, to, lang: en ? "en" : "zh" });
+      box.classList.remove("tupd-muted");
+      box.innerHTML = mdToHtmlLight(data.changelog);
+    } catch {
+      box.textContent = en ? "Release notes unavailable. " : "更新日志暂时无法加载。";
+      const retry = document.createElement("button");
+      retry.type = "button";
+      retry.className = "tupd-btn";
+      retry.textContent = en ? "Retry" : "重新加载";
+      retry.onclick = () => loadReleaseNotes(box, from, to);
+      box.append(retry);
     }
-    throw new Error("unreachable");
   }
 
   async function oneClickUpdate(node) {
@@ -184,7 +179,7 @@
     const found = await checkUpdate();
     if (found && hasUpdate()) openModal();
     else if (found) toast(tr("update.latest"));
-    else toast(tr("update.check_failed"));
+    else toast(checkError);
   }
 
   /* 极简安全渲染：先整体转义，再仅识别标题 / 列表 / 加粗 / 行内代码 / 链接。 */
@@ -286,12 +281,7 @@
     mask.append(modal);
     document.body.append(mask);
 
-    fetchChangelog().then((text) => {
-      log.className = "tupd-log";
-      log.innerHTML = mdToHtmlLight(text);
-    }).catch(() => {
-      log.textContent = tr("update.modal.load_failed");
-    });
+    loadReleaseNotes(log, localVersion, latest);
   }
 
   async function init() {

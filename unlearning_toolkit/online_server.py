@@ -17,6 +17,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import yaml
 
+from . import release_metadata
 from . import __version__
 from .lang import tr, request_lang, request_context, current_lang, lang_env, env_lang
 from .config import load_experiment
@@ -31,7 +32,7 @@ REPORT_URL = "https://trustllm.trustaid.net/api/toolkit/updates/"
 
 
 def _loopback_origin_ok(origin: str, host: str) -> bool:
-    if not origin:
+    if not origin or release_metadata.trusted_origin(origin):
         return True
     parsed = urlsplit(origin)
     return parsed.scheme in ("http", "https") and parsed.hostname in {"127.0.0.1", "localhost"}
@@ -183,6 +184,8 @@ class Handler(BaseHTTPRequestHandler):
         return payload
 
     def do_GET(self):  # noqa: N802
+        if release_metadata.handle_metadata(self):
+            return
         with request_context(request_lang(urlsplit(self.path).query, self.headers)):
             self._get()
 
