@@ -109,7 +109,7 @@ __all__ = [
     "resolve_scope",
 ]
 
-__version__ = "0.1.1"
+__version__ = "0.1.2"
 
 from .unlearner import Unlearner, TrainingResult, TrainingCancelled
 __all__ += ["Unlearner", "TrainingResult", "TrainingCancelled"]

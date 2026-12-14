@@ -36,6 +36,10 @@
 - Share configuration generation between the console and Hub, including scheduler, warmup, LoRA and output settings.
 - Default the workbench to training only and auto device/precision; resolve auto placement against worker-visible GPU free memory.
 
+## [0.1.2] - 2026-12-14
+
+- 测试一键更新
+
 ## [0.1.1] - 2026-12-14
 
 - Report environment creation, package installation and validation to the Hub progress panel.
