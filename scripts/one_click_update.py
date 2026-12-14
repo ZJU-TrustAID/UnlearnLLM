@@ -163,7 +163,12 @@ def run(component: str, install_id: str, report_url: str) -> dict[str, Any]:
     remote_mark = os.environ.get("TRUSTLLM_UPDATE_REMOTE", DEFAULT_REMOTE_MARK)
     remote_probe = git(root, "remote", "get-url", "origin")
     remote = remote_probe.stdout.strip() if remote_probe.returncode == 0 else ""
-    if remote_mark and remote_mark not in remote:
+    if remote_mark == DEFAULT_REMOTE_MARK:
+        allowed = {f"https://github.com/{remote_mark}", f"https://github.com/{remote_mark}.git",
+                   f"git@github.com:{remote_mark}.git", f"ssh://git@github.com/{remote_mark}.git"}
+    else:
+        allowed = {remote_mark}
+    if remote_mark and remote not in allowed:
         raise UpdateError("WRONG_REMOTE", "origin 不是 UnlearnLLM 仓库，已拒绝更新")
 
     status = git(root, "status", "--porcelain", "--untracked-files=no")

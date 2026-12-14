@@ -26,6 +26,43 @@ from .docs_server import build_catalog, source_files, STATIC_ROOT as DOCS_STATIC
 
 ROOT = Path(__file__).resolve().parent.parent
 STATIC = Path(__file__).resolve().parent / "online_static"
+UPDATE_SCRIPT = ROOT / "scripts" / "one_click_update.py"
+REPORT_URL = "https://trustllm.trustaid.net/api/toolkit/updates/"
+
+
+def _loopback_origin_ok(origin: str, host: str) -> bool:
+    if not origin:
+        return True
+    parsed = urlsplit(origin)
+    return parsed.scheme in ("http", "https") and parsed.hostname in {"127.0.0.1", "localhost"}
+
+
+def _run_one_click_update(install_id: str) -> dict:
+    if not UPDATE_SCRIPT.is_file():
+        return {"ok": False, "error": "UPDATER_MISSING", "message": "缺少 scripts/one_click_update.py"}
+    env = dict(os.environ)
+    env.setdefault("TRUSTLLM_UPDATE_REPORT_URL", REPORT_URL)
+    try:
+        proc = subprocess.run(
+            [sys.executable, str(UPDATE_SCRIPT), "--component", "unlearning", "--install-id", install_id],
+            cwd=str(ROOT), env=env, capture_output=True, text=True, timeout=2100,
+        )
+    except subprocess.TimeoutExpired:
+        return {"ok": False, "error": "UPDATE_TIMEOUT", "message": "一键更新超时，请检查网络后重试"}
+    except OSError as exc:
+        return {"ok": False, "error": "UPDATER_FAILED", "message": f"无法启动更新脚本: {exc}"}
+    try:
+        result = json.loads((proc.stdout or "").strip().splitlines()[-1])
+    except (ValueError, IndexError):
+        return {"ok": False, "error": "UPDATER_OUTPUT", "message": (proc.stderr or proc.stdout or "更新脚本没有返回结果").strip()[-400:]}
+    return result if isinstance(result, dict) else {"ok": False, "error": "UPDATER_OUTPUT", "message": "更新脚本返回格式错误"}
+
+
+def _schedule_restart() -> None:
+    if os.environ.get("TRUSTLLM_UPDATE_NO_RESTART"):
+        return
+    time.sleep(1.0)
+    os.execv(sys.executable, [sys.executable, *sys.orig_argv[1:]])
 
 
 
@@ -208,7 +245,7 @@ class Handler(BaseHTTPRequestHandler):
             except Exception as exc:
                 self.send_json({"error": str(exc)}, 500)
             return
-        static = {"/": "index.html", "/index.html": "index.html", "/app.js": "app.js", "/styles.css": "styles.css", "/update-check.js": "update-check.js"}
+        static = {"/": "index.html", "/index.html": "index.html", "/app.js": "app.js", "/styles.css": "styles.css", "/update.css": "update.css", "/update-check.js": "update-check.js", "/update.js": "update.js"}
         guide = {"/guide/": "index.html", "/guide/index.html": "index.html", "/guide/guide.css": "guide.css"}
         # Both the console and guide consume the same packaged language files.
         language_assets = ("lang.js", "lang/zh.js", "lang/en.js", "lang/shared.js", "page-lang.js")
@@ -244,7 +281,28 @@ class Handler(BaseHTTPRequestHandler):
     def _post(self, payload):
         path = urlsplit(self.path).path
         try:
-            if path == "/api/train/paths":
+            if path == "/api/update":
+                if self.headers.get("X-TrustLLM-Update") != "1":
+                    self.send_json({"error": "请从工具包页面发起更新"}, 403)
+                    return
+                if not _loopback_origin_ok(self.headers.get("Origin", ""), self.headers.get("Host", "")):
+                    self.send_json({"error": "不接受跨站更新请求"}, 403)
+                    return
+                if MANAGER.status().get("status") in {"running", "stopping"}:
+                    self.send_json({"error": "TRAINING_RUNNING", "message": "训练任务运行中，结束后再更新"}, 409)
+                    return
+                result = _run_one_click_update(str(payload.get("install_id") or ""))
+                if not result.get("ok"):
+                    status = 409 if result.get("error") in {
+                        "WORKTREE_DIRTY", "UPDATE_IN_PROGRESS", "WRONG_BRANCH", "WRONG_REMOTE",
+                        "NOT_A_GIT_CHECKOUT", "NOT_FAST_FORWARD",
+                    } else 500
+                    self.send_json(result, status)
+                    return
+                self.send_json({**result, "restart_required": bool(result.get("updated"))})
+                if result.get("updated"):
+                    threading.Thread(target=_schedule_restart, daemon=True).start()
+            elif path == "/api/train/paths":
                 config = build_training_config(payload, "preview")
                 from .training_config import hub_snapshot
                 self.send_json({"output_dir": config["output"]["root"],
