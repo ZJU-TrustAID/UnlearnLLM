@@ -42,7 +42,7 @@ def build_catalog() -> dict[str, dict]:
     }
     info = {
         "name": "unlearning",
-        "version": "0.1.0",
+        "version": "0.1.1",
         "root": str(ROOT),
         "readme": readme,
         "blocks": [

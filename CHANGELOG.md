@@ -36,6 +36,10 @@
 - Share configuration generation between the console and Hub, including scheduler, warmup, LoRA and output settings.
 - Default the workbench to training only and auto device/precision; resolve auto placement against worker-visible GPU free memory.
 
+## [0.1.1] - 2026-12-14
+
+- 安装脚本向 Hub 报告创建 Conda 环境、安装依赖和验证依赖的进度。
+
 ## 0.1.0
 
 - Added the TrustLLM Hub chapter for TOFU/NPO training and evaluation.

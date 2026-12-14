@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "unlearning-toolkit"
-version = "0.1.0"
+version = "0.1.1"
 description = "Composable machine-unlearning experiment framework"
 requires-python = ">=3.10"
 dependencies = ["PyYAML>=6.0"]
