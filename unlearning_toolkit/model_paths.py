@@ -5,6 +5,7 @@ Keep the revision directory convention compatible with alignment_toolkit.
 """
 
 import hashlib
+import os
 from pathlib import Path
 import re
 from .model_snapshot import find_local_snapshot
@@ -14,6 +15,9 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 def default_models_root(root=None):
+    override = os.environ.get("TRUSTLLM_MODELS_ROOT", "").strip()
+    if override:
+        return Path(override).expanduser().resolve()
     root = Path(root) if root is not None else ROOT
     return (root.parent if (root.parent / "hub").is_dir() else root) / "models"
 
