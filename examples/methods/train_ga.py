@@ -1,7 +1,7 @@
 """Run from the toolkit root: python examples/methods/train_ga.py"""
 from pathlib import Path
-from unlearning_toolkit import Unlearner
-from unlearning_toolkit.losses import GALossConfig, CELossConfig
+from unlearnllm import Unlearner
+from unlearnllm.losses import GALossConfig, CELossConfig
 
 
 def show_log(event):

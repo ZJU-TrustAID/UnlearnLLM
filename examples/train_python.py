@@ -1,6 +1,6 @@
 """Run this file after selecting accessible model/data and GPUs below."""
-from unlearning_toolkit import Unlearner
-from unlearning_toolkit.losses import NPOLossConfig, CELossConfig
+from unlearnllm import Unlearner
+from unlearnllm.losses import NPOLossConfig, CELossConfig
 
 
 def show_log(event):

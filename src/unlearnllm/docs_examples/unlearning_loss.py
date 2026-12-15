@@ -1,5 +1,5 @@
 import torch
-from unlearning_toolkit import (
+from unlearnllm import (
     LossContext, LossRequirements, LossResult, LossSpec,
     ObjectiveSpec, build_objective, register_loss,
 )

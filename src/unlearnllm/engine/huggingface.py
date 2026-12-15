@@ -35,9 +35,15 @@ class HuggingFaceModelFactory:
         path = config.get("name_or_path")
         if not path:
             raise ValueError("model.name_or_path is required")
-        from ..model_paths import resolve_model_path
+        from ..model_paths import resolve_model_path, resolve_tokenizer
+
+        # Check access to a separately hosted tokenizer before fetching weights.
+        tokenizer = None
+        if config.get("tokenizer"):
+            tokenizer_path = resolve_tokenizer(config["tokenizer"], config.get("tokenizer_revision"))
+            tokenizer = AutoTokenizer.from_pretrained(tokenizer_path)
         path = resolve_model_path(path, config.get("revision"), source=config.get("source"),
-                                  local_dir=config.get("local_dir"))
+                                  local_dir=config.get("local_dir"), require_tokenizer=tokenizer is None)
         device_map = config.get("device_map")
         if config.get("device") == "cpu" and device_map == "auto":
             device_map = {"": "cpu"}
@@ -46,7 +52,8 @@ class HuggingFaceModelFactory:
             if device.startswith("cuda:"):
                 torch.cuda.set_device(device)
         print(f"Model placement: {device_map if device_map is not None else device}", flush=True)
-        tokenizer = AutoTokenizer.from_pretrained(path, revision=config.get("revision"))
+        if tokenizer is None:
+            tokenizer = AutoTokenizer.from_pretrained(path, revision=config.get("revision"))
         if tokenizer.pad_token_id is None:
             tokenizer.pad_token = tokenizer.eos_token
         if spec.raw.get("benchmark", {}).get("options", {}).get("prompt_template") == "auto":
@@ -166,7 +173,7 @@ class TorchTrainingEngine:
                             objective.requirements,
                             device=device,
                         )
-                        result = objective.compute(__import__("unlearning_toolkit").LossContext(context))
+                        result = objective.compute(__import__("unlearnllm").LossContext(context))
                         loss = result.value / window_size
                     if not torch.isfinite(loss):
                         raise ValueError(f"Non-finite training loss at micro step {micro_step + 1}")

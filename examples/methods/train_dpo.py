@@ -1,7 +1,7 @@
 """Run from the toolkit root: python examples/methods/train_dpo.py"""
 from pathlib import Path
-from unlearning_toolkit import Unlearner
-from unlearning_toolkit.losses import DPOLossConfig, CELossConfig
+from unlearnllm import Unlearner
+from unlearnllm.losses import DPOLossConfig, CELossConfig
 
 
 def show_log(event):

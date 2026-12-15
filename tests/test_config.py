@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from unlearning_toolkit import load_experiment, resolve_experiment
+from unlearnllm import load_experiment, resolve_experiment
 
 
 def _files(tmp_path: Path):
@@ -98,7 +98,7 @@ def test_overwrite_prepares_current_run_directory(tmp_path):
     output.mkdir(parents=True)
     (output / "old-checkpoint.bin").write_text("old", encoding="utf-8")
 
-    from unlearning_toolkit import Experiment
+    from unlearnllm import Experiment
 
     Experiment(spec).prepare_output()
     assert not (output / "old-checkpoint.bin").exists()
@@ -120,7 +120,7 @@ def test_fit_runs_configured_evaluator_after_training(tmp_path):
             calls.append((spec.raw["benchmark"]["name"], training_result["model_path"]))
             return {"forget": {"ok": True}}
 
-    result = __import__("unlearning_toolkit").Experiment.from_config(
+    result = __import__("unlearnllm").Experiment.from_config(
         config, engine=Engine(), evaluator=Evaluator()
     ).fit()
 
@@ -321,7 +321,7 @@ def test_unknown_field_without_suggestion_still_fails(tmp_path):
 
 
 def test_cli_rejects_learning_rate_typo(tmp_path):
-    from unlearning_toolkit.cli import main
+    from unlearnllm.cli import main
     experiment,_ = _files(tmp_path)
     config = _config(experiment)
     config['training']['learning_ratee'] = .01

@@ -24,7 +24,7 @@ TOFU 问答流程支持 GA、NPO、SimNPO、ME、DPO、IDK、RMU；DPO/IDK 的�
 
 ```bash
 bash setup.sh
-conda activate unlearning-toolkit
+conda activate unlearnllm
 ```
 
 完整配置：[examples/benchmarks/tofu_npo.yaml](../../examples/benchmarks/tofu_npo.yaml)。
@@ -97,7 +97,7 @@ unlearn train --config examples/benchmarks/tofu_npo.yaml
 Python 可以使用同一份 YAML：
 
 ```python
-from unlearning_toolkit import Unlearner
+from unlearnllm import Unlearner
 
 
 def show_log(event):
@@ -160,7 +160,7 @@ unlearn evaluate --config outputs/tofu_npo/evaluation_config.yaml \
 也可以在 Python 中读取同一份生成配置：
 
 ```python
-from unlearning_toolkit.evaluation import TofuEvaluator
+from unlearnllm.evaluation import TofuEvaluator
 
 evaluator = TofuEvaluator(config="outputs/tofu_npo/evaluation_config.yaml")
 report = evaluator.evaluate()

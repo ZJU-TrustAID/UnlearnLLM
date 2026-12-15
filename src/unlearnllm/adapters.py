@@ -1,7 +1,7 @@
 """Training-data adapters for the supported unlearning benchmarks.
 
 Adapters normalize benchmark-specific records.  Tokenization and attention
-masks belong to the collators in :mod:`unlearning_toolkit.collators`.
+masks belong to the collators in :mod:`unlearnllm.collators`.
 """
 
 from __future__ import annotations

@@ -1,10 +1,10 @@
 """Normalize public parameters into the existing experiment schema, before defaults."""
 from copy import deepcopy
 from pathlib import Path
+from .paths import PROJECT_ROOT as ROOT
 from .loss_configs import loss_config, RMULossConfig, DPOLossConfig, IDKLossConfig, finite
 
 UNSET = object()
-ROOT = Path(__file__).resolve().parent.parent
 TRAINING_FIELDS = {'learning_rate','epochs','batch_size','max_steps','gradient_accumulation_steps','max_length',
     'seed','save_steps','weight_decay','max_grad_norm','lr_scheduler_type','warmup_ratio','warmup_steps','mixed_precision'}
 PUBLIC_FIELDS = TRAINING_FIELDS | {'forget_loss','retain_loss','retain_weight','gpus','dtype','output_dir','forget_split','retain_split'}

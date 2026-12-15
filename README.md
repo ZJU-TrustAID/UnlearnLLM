@@ -17,7 +17,7 @@
 
 ```bash
 bash setup.sh
-conda activate unlearning-toolkit
+conda activate unlearnllm
 ```
 
 脚本创建或复用 Python 3.11 环境，安装训练与 TOFU/MUSE 所需基础评估依赖并自检，不启动训练或下载模型权重。真实 GPU 训练需要兼容的 NVIDIA 驱动及足够显存；前端无需 Node.js 或单独构建。
@@ -28,7 +28,7 @@ conda activate unlearning-toolkit
 
 ## 更新本章
 
-激活 `unlearning-toolkit` 环境后，在仓库根目录执行：
+激活 `unlearnllm` 环境后，在仓库根目录执行：
 
 ```bash
 python scripts/one_click_update.py --component unlearning
@@ -42,13 +42,13 @@ python scripts/one_click_update.py --component unlearning
 
 | 方法 | `name` | 核心算法配置 | 使用指南 |
 | --- | --- | --- | --- |
-| GA | `ga` | 遗忘项 `weight` | [梯度上升](docs/methods/ga.md) |
-| NPO | `npo` | `beta`、`weight`，需要初始参考 | [相对参考的遗忘](docs/methods/npo.md) |
-| SimNPO | `simnpo` | `beta`、`gamma`、`weight` | [长度归一化遗忘](docs/methods/simnpo.md) |
-| ME | `me` | `weight`，当前实现为 `KL(U || p)` | [分布均匀化](docs/methods/me.md) |
-| DPO | `dpo` | `beta`、`chosen_path`、`weight` | [偏好替代回答](docs/methods/dpo.md) |
-| IDK | `idk` | `refusal_path`、`weight` | [拒答监督](docs/methods/idk.md) |
-| RMU | `rmu` | `layers`、`steering_coeff`、`weight`、`retain_weight` | [表征干预](docs/methods/rmu.md) |
+| GA | `ga` | 遗忘项 `weight` | [Gradient Ascent](docs/methods/ga.md) |
+| NPO | `npo` | `beta`、`weight`，需要初始参考 | [Negative Preference Optimization](docs/methods/npo.md) |
+| SimNPO | `simnpo` | `beta`、`gamma`、`weight` | [Simple Negative Preference Optimization](docs/methods/simnpo.md) |
+| ME | `me` | `weight`，当前实现为 `KL(U ∥ p)` | [Maximum Entropy](docs/methods/me.md) |
+| DPO | `dpo` | `beta`、`chosen_path`、`weight` | [Direct Preference Optimization](docs/methods/dpo.md) |
+| IDK | `idk` | `refusal_path`、`weight` | [I Don't Know](docs/methods/idk.md) |
+| RMU | `rmu` | `layers`、`steering_coeff`、`weight`、`retain_weight` | [Representation Misdirection for Unlearning](docs/methods/rmu.md) |
 
 每份指南都配套完整 YAML，逐项说明算法含义、默认值、取值范围、强度调节、启动方式及结果检查。NPO 使用回答总 NLL，SimNPO 使用平均 NLL；同名 beta 在不同损失中不能直接作为同一尺度的强度参数比较。
 
@@ -109,8 +109,8 @@ unlearn train --config examples/methods/rmu.yaml
 可以读取 YAML，也可以通过 loss 对象配置算法参数：
 
 ```python
-from unlearning_toolkit import Unlearner
-from unlearning_toolkit.losses import NPOLossConfig, KLLossConfig
+from unlearnllm import Unlearner
+from unlearnllm.losses import NPOLossConfig, KLLossConfig
 
 
 def show_log(event):
@@ -191,9 +191,10 @@ unlearn evaluate --config outputs/tofu_npo/evaluation_config.yaml   --out output
 
 ### MUSE
 
+News 和 Books 示例会在训练后自动评估，结果保存在对应输出目录的 `evaluation/` 下。
+
 ```bash
 unlearn train --config examples/benchmarks/muse_news_npo.yaml
-unlearn evaluate --config outputs/muse_news_npo/evaluation_config.yaml   --out outputs/muse_evaluation.json
 ```
 
 默认选择 KnowMem-F/R、VerbMem-F、隐私攻击 AUC 和 PrivLeak。Books 有[对应完整 YAML](examples/benchmarks/muse_books_npo.yaml)。公开参考 AUC 仅在模型来源、数据、tokenizer、评分模式和精度匹配时自动使用；其他情况需要匹配参考或明确减少指标。
@@ -204,7 +205,7 @@ unlearn evaluate --config outputs/muse_news_npo/evaluation_config.yaml   --out o
 
 | 路径 | 内容 |
 | --- | --- |
-| `unlearning_toolkit/` | 训练 API、损失、数据适配、更新方式、评估和前端实现 |
+| `src/unlearnllm/` | 训练 API、损失、数据适配、更新方式、评估和前端实现 |
 | `examples/methods/` | 七种方法的完整 YAML 与直接使用 Python 的无参脚本 |
 | `examples/benchmarks/` | TOFU、MUSE News/Books 的完整训练配置 |
 | `docs/methods/` | 核心算法超参数、强度调节与方法使用指南 |

@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 import tempfile
 
-ROOT = Path(__file__).resolve().parents[2]
+from ..paths import PROJECT_ROOT as ROOT
 
 
 def _tofu_family(raw):

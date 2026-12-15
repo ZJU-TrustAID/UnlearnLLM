@@ -6,10 +6,12 @@
 
 ```bash
 bash setup.sh
-conda activate unlearning-toolkit
+conda activate unlearnllm
 ```
 
-非网页的 CLI/Python 入口沿用幻觉的模型加载方式：本地路径直接加载，Hugging Face ID 使用 HF 默认缓存。显式指定 `model.local_dir` 时才使用指定下载目录；网页/Hub 继续设置共享模型目录，不改变其已有行为。评估的独立 tokenizer 默认也使用 HF 缓存。
+CLI 和 Python API 直接加载本地路径。使用 Hugging Face ID 时，模型和独立分词器默认使用 HF 缓存。显式指定 `model.local_dir` 只影响模型权重的下载位置。
+
+Web 和 Hub 在训练及随后的评估中优先复用共享 `models/` 下的模型和独立分词器。可用 `TRUSTLLM_MODELS_ROOT` 指定共享目录。分词器可以单独存放，无需同目录下的模型权重。详见 [MUSE 下载与复用](benchmarks/muse.md)。
 
 `gpus` 对应物理可见卡列表；空列表继承进程 `CUDA_VISIBLE_DEVICES`。选择多卡时可在 model 中设置 `device_map: auto`；模型分配不等于分布式训练。使用与数据集相匹配的已学习过相关数据的 checkpoint，才能讨论遗忘效果。
 
@@ -55,8 +57,8 @@ output_dir: outputs/npo_example
 ## 3. Python 代码调用
 
 ```python
-from unlearning_toolkit import Unlearner
-from unlearning_toolkit.losses import NPOLossConfig, CELossConfig
+from unlearnllm import Unlearner
+from unlearnllm.losses import NPOLossConfig, CELossConfig
 
 
 def show_log(event):
@@ -97,7 +99,7 @@ unlearner = Unlearner(
 ### RMU 的固定保留项
 
 ```python
-from unlearning_toolkit.losses import RMULossConfig
+from unlearnllm.losses import RMULossConfig
 
 unlearner = Unlearner(
     model="/path/to/model",
@@ -126,7 +128,7 @@ RMU 不使用 retain 时无需为其固定 MSE 构建参考；NPO/DPO 即使 ret
 ### 独立评估
 
 ```python
-from unlearning_toolkit.evaluation import BenchmarkEvaluator
+from unlearnllm.evaluation import BenchmarkEvaluator
 
 evaluator = BenchmarkEvaluator.from_output("/path/to/training/output")
 report = evaluator.evaluate()

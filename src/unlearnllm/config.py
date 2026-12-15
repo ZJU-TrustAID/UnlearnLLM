@@ -197,6 +197,16 @@ def resolve_experiment(config: dict[str, Any], *, config_path: str | Path = "<me
             training[key][path_key] = _absolute(training[key][path_key], directory)
     evaluation = resolved.setdefault("evaluation", {"enabled": False})
     evaluation.setdefault("after_training", bool(evaluation.get("enabled")))
+    model = resolved["model"]
+    # Official MUSE target repositories contain weights only.
+    if model.get("source") != "local" and model["name_or_path"] in (
+        "muse-bench/MUSE-News_target", "muse-bench/MUSE-Books_target"
+    ):
+        model.setdefault("tokenizer", "meta-llama/Llama-2-7b-hf")
+    if model.get("tokenizer") and not evaluation.get("tokenizer"):
+        evaluation["tokenizer"] = model["tokenizer"]
+        if model.get("tokenizer_revision"):
+            evaluation.setdefault("tokenizer_revision", model["tokenizer_revision"])
     resolved["evaluation"] = _profile_paths({"evaluation": evaluation}, directory)["evaluation"]
     from .runtime.devices import normalize_gpus
     if "visible_devices" in resolved["model"]:

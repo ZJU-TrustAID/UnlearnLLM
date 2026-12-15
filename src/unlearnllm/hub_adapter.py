@@ -15,8 +15,6 @@ import yaml
 from .config import load_experiment
 from .training_config import build_training_config
 
-ROOT = Path(__file__).resolve().parent.parent
-
 
 def build_experiment_config(config: dict, output_dir: Path) -> dict:
     # Keep previously exported configurations usable after chapter renumbering.
@@ -86,7 +84,10 @@ def run(config: dict, output_dir: Path, *, dry_run: bool = False) -> int:
     from .engine import TorchTrainingEngine
     from .experiment import Experiment
 
-    result = Experiment(spec, engine=TorchTrainingEngine()).fit()
+    from .model_paths import shared_tokenizers
+
+    with shared_tokenizers():
+        result = Experiment(spec, engine=TorchTrainingEngine()).fit()
     training = result.get("training", result) if isinstance(result, dict) else result
     summary = tr("msg.training.complete.with.optimization.steps", p0=spec.raw['benchmark']['name'].upper(), p1=spec.method.name.upper(), p2=training['global_step'])
     evaluation = result.get("evaluation") if isinstance(result, dict) else None

@@ -100,7 +100,7 @@ RMU 不接受独立的 CE、KL 或 MSE 保留对象；CLI/Python 可以显式 `r
 Python 对应：
 
 ```python
-from unlearning_toolkit.losses import RMULossConfig
+from unlearnllm.losses import RMULossConfig
 
 forget_loss = RMULossConfig(
     layers=[5, 6, 7],

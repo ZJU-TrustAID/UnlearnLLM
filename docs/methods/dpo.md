@@ -6,7 +6,7 @@
 
 ## 1. 完整 YAML 与前置条件
 
-以下配置可以直接交给训练 CLI。先完成 `bash setup.sh` 并激活 `unlearning-toolkit`，以下命令均在工具包根目录执行。模型需已经学过目标知识；本例使用 TOFU 完整数据微调模型与 Forget 5% / Retain 95% 划分。模型/tokenizer 的下载授权、数据和评估说明见 [TOFU 指南](../benchmarks/tofu.md)。`gpus: []` 继承启动进程可见设备，可在 YAML 中改为实际可用的物理卡。
+以下配置可以直接交给训练 CLI。先完成 `bash setup.sh` 并激活 `unlearnllm`，以下命令均在工具包根目录执行。模型需已经学过目标知识；本例使用 TOFU 完整数据微调模型与 Forget 5% / Retain 95% 划分。模型/tokenizer 的下载授权、数据和评估说明见 [TOFU 指南](../benchmarks/tofu.md)。`gpus: []` 继承启动进程可见设备，可在 YAML 中改为实际可用的物理卡。
 
 配置文件：[examples/methods/dpo.yaml](../../examples/methods/dpo.yaml)。学习率等是本教学配置显式设置，不代表通用最佳训练参数。
 
@@ -119,8 +119,8 @@ unlearn train --config examples/methods/dpo.yaml
 ```python
 """Run from the toolkit root: python examples/methods/train_dpo.py"""
 from pathlib import Path
-from unlearning_toolkit import Unlearner
-from unlearning_toolkit.losses import DPOLossConfig, CELossConfig
+from unlearnllm import Unlearner
+from unlearnllm.losses import DPOLossConfig, CELossConfig
 
 
 def show_log(event):

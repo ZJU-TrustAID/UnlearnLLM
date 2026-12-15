@@ -4,12 +4,12 @@ from types import SimpleNamespace
 
 import pytest
 
-from unlearning_toolkit import model_paths, training_config
+from unlearnllm import model_paths, training_config
 
 
 def test_preview_and_download_use_same_shared_directory(tmp_path, monkeypatch):
     (tmp_path / 'hub').mkdir()
-    monkeypatch.setattr(training_config, 'ROOT', tmp_path / 'unlearning_toolkit')
+    monkeypatch.setattr(training_config, 'ROOT', tmp_path / 'unlearnllm')
     seen = []
     def download(**kwargs):
         seen.append(kwargs)

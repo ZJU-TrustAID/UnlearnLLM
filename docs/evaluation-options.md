@@ -52,7 +52,7 @@ unlearn eval-config --from-output /path/to/run --out outputs/my_eval.yaml
 Python 也可直接读取生成文件中的模型路径：
 
 ```python
-from unlearning_toolkit.evaluation import TofuEvaluator
+from unlearnllm.evaluation import TofuEvaluator
 report = TofuEvaluator(config="/path/to/run/evaluation_config.yaml").evaluate()
 ```
 
@@ -90,7 +90,7 @@ evaluation:
 
 ```bash
 cd /path/to/UnlearnLLM
-conda activate unlearning-toolkit
+conda activate unlearnllm
 unlearn metric
 unlearn metric --benchmark tofu
 unlearn metric --benchmark muse
@@ -207,7 +207,7 @@ unlearn evaluate \
 ## 4. Python 使用相同的指标名称
 
 ```python
-from unlearning_toolkit.evaluation import TofuEvaluator, MuseEvaluator
+from unlearnllm.evaluation import TofuEvaluator, MuseEvaluator
 
 # 默认不计算 Forget Quality。
 evaluator = TofuEvaluator(config="configs/evaluation/tofu_full.yaml")

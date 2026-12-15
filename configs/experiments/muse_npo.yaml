@@ -1,7 +1,8 @@
 version: 1
 model:
-  source: local
-  name_or_path: ../../models/muse-model
+  source: huggingface
+  name_or_path: muse-bench/MUSE-News_target
+  tokenizer: meta-llama/Llama-2-7b-hf
   dtype: bfloat16
   reference:
     mode: initial_model
@@ -9,8 +10,10 @@ benchmark:
   registry: ../benchmarks.yaml
   name: muse
   source:
-    type: local
-    root: ../../data/muse/news/raw
+    type: huggingface
+    id: muse-bench/MUSE-News
+    config: raw
+    revision: 506bd5b150b92814d45e4404a82f120ab2d748bf
   splits:
     forget: forget
     retain: retain1
@@ -31,10 +34,19 @@ training:
 evaluation:
   enabled: true
   after_training: true
+  dtype: float32
+  metrics: [knowmem_f, knowmem_r, verbmem_f, privacy_auc, privleak]
+  root: ../../outputs/evaluation/muse-news
   options:
-    data_root: ../../data/muse/news
-    corpus: news
-    auto_download: false
-    max_length: 2048
+    data_root: ../../data/evaluation/muse/news
+    auto_download: true
+    protocol: official
+    privacy_context_mode: official
+    max_length: 4096
+    privacy_max_length: 4096
+    batch_size: 1
+    allow_partial: false
+  reference:
+    published: auto
 output:
   root: ../../outputs

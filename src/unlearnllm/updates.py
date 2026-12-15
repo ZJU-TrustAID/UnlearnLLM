@@ -70,7 +70,7 @@ class LoraUpdate:
     The returned model keeps the base weights frozen and the adapter in the
     same module tree, which is what lets a reference/teacher pass reuse the
     base weights via ``model.disable_adapter()`` instead of loading a second
-    copy (see :mod:`unlearning_toolkit.runtime.reference`).
+    copy (see :mod:`unlearnllm.runtime.reference`).
     """
 
     name = "lora"
@@ -85,7 +85,7 @@ class LoraUpdate:
             from peft import LoraConfig, get_peft_model
         except ImportError as exc:  # pragma: no cover - environment dependent
             raise RuntimeError(
-                "LoRA updates require the 'peft' package; install unlearning-toolkit[train]"
+                "LoRA updates require the 'peft' package; install unlearnllm[train]"
             ) from exc
 
         lora = {**DEFAULT_LORA, **dict(config.get("lora") or {})}

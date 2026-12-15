@@ -12,6 +12,7 @@ import threading
 
 _PROCESS_TYPE = subprocess.Popen
 
+from .paths import SOURCE_ROOT
 from .public_config import UNSET, PUBLIC_FIELDS, model_mapping, method_name
 from .loss_configs import loss_config, RMULossConfig
 
@@ -150,12 +151,12 @@ class Unlearner:
             path=directory/'training.yaml';log_path=directory/'train.log'
             path.write_text(yaml.safe_dump(config,allow_unicode=True,sort_keys=False),encoding='utf-8')
             env={**os.environ,'PYTHONUNBUFFERED':'1'}
-            env['PYTHONPATH']=str(Path(__file__).resolve().parent.parent)+os.pathsep+env.get('PYTHONPATH','')
+            env['PYTHONPATH']=str(SOURCE_ROOT)+os.pathsep+env.get('PYTHONPATH','')
             ids=config['model'].get('visible_devices',[])
             if ids:env['CUDA_VISIBLE_DEVICES']=','.join(map(str,ids))
             with self._lock:
                 if self._cancelled.is_set():raise TrainingCancelled('Training cancelled')
-                process=subprocess.Popen([sys.executable,'-u','-m','unlearning_toolkit.cli','train','--config',str(path)],
+                process=subprocess.Popen([sys.executable,'-u','-m','unlearnllm.cli','train','--config',str(path)],
                     cwd=str(Path.cwd()),env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,
                     text=True,bufsize=1,start_new_session=True)
                 self._process=process

@@ -15,14 +15,14 @@ TOFU 使用虚构作者的问答资料构造遗忘任务。实践时，应选用
 它们分别对应要遗忘的约 5\% 作者资料与需要保留的其余作者资料，而不是任意抽取 5\% 的词元进行删除。
 同一作者通常对应多条问答，因此应按数据集提供的作者划分理解实验对象，避免把同一作者的信息同时放入遗忘集和保留集。
 
-工具包要求 Python 3.10 或以上版本。在已安装 Conda 或 Miniconda、配置好 NVIDIA 驱动的 Linux 环境中，进入 \texttt{unlearning\_toolkit} 目录，执行统一安装脚本并启动工作台：
+工具包要求 Python 3.10 或以上版本。在已安装 Conda 或 Miniconda、配置好 NVIDIA 驱动的 Linux 环境中，进入 \texttt{UnlearnLLM} 目录，执行统一安装脚本并启动工作台：
 \begin{verbatim}
 bash setup.sh
-conda activate unlearning-toolkit
+conda activate unlearnllm
 python web_demo/server.py \
   --host 127.0.0.1 --port 8770
 \end{verbatim}
-安装脚本会创建或复用默认的 \texttt{unlearning-toolkit} 环境，安装训练及本部分 TOFU 基础评估所需依赖，并检查依赖和 CUDA 可用性。它不会启动训练或下载模型权重。
+安装脚本会创建或复用默认的 \texttt{unlearnllm} 环境，安装训练及本部分 TOFU 基础评估所需依赖，并检查依赖和 CUDA 可用性。它不会启动训练或下载模型权重。
 通过浏览器访问 \texttt{http://127.0.0.1:8770}，或在配套教学平台进入“机器遗忘”章节。
 在“环境配置”中选择本地模型或 Hugging Face 仓库，并勾选本次实验使用的 GPU。模型应与所选数据和训练格式一致；默认自动提示格式会优先使用 tokenizer 中记录的聊天模板。
 多选 GPU 表示允许模型在这些设备上分配，并不等同于自动启动数据并行训练。
@@ -223,7 +223,7 @@ update:
 该更新方式不使用 LoRA，不能只修改 \texttt{method.name} 就继续沿用 NPO 的整套更新设置。层号和目标模块的适用条件与前述 RMU 实践相同。
 
 \mypara{先检查配置，再启动训练}
-先按照本部分的环境准备步骤运行安装脚本，并激活 \texttt{unlearning-toolkit} 环境。下面的命令均从 \texttt{unlearning\_toolkit} 根目录执行：
+先按照本部分的环境准备步骤运行安装脚本，并激活 \texttt{unlearnllm} 环境。下面的命令均从 \texttt{UnlearnLLM} 根目录执行：
 \begin{verbatim}
 unlearn resolve --config docs/book_practice/train_npo.yaml
 unlearn validate --config docs/book_practice/train_npo.yaml \
@@ -252,7 +252,7 @@ CUDA_VISIBLE_DEVICES=0 unlearn train \
   --config docs/book_practice/train_rmu.yaml
 \end{verbatim}
 两份配置都从同一个遗忘前模型出发，RMU 不接续 NPO 的训练结果。若要公平比较，应使用相同的数据、步数和评估条件，同时记录两种更新方式的显存与时间开销。
-未安装 \texttt{unlearn} 命令行入口时，可用 \texttt{python -m unlearning\_toolkit.cli} 替代各条命令中的 \texttt{unlearn}。
+未安装 \texttt{unlearn} 命令行入口时，可用 \texttt{python -m unlearnllm.cli} 替代各条命令中的 \texttt{unlearn}。
 
 \mypara{保存训练产物与实验设置}
 示例使用 \texttt{output.layout: direct}，模型或适配器直接写入 \texttt{output.root} 指定的目录。

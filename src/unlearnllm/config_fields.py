@@ -29,7 +29,7 @@ _EXPERIMENT = {
     "experiment": {"name": None},
     "plugins": {"modules": None},
     "model": {
-        **{key: None for key in ("source", "name_or_path", "revision", "local_dir", "dtype", "device", "device_map", "visible_devices")},
+        **{key: None for key in ("source", "name_or_path", "revision", "local_dir", "tokenizer", "tokenizer_revision", "dtype", "device", "device_map", "visible_devices")},
         "reference": {"mode": None, "path": None},
     },
     "benchmark": None,  # May be a name or a profile.

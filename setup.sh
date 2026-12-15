@@ -2,7 +2,7 @@
 set -euo pipefail
 
 PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-ENV_NAME="${HUB_CONDA_ENV:-unlearning-toolkit}"
+ENV_NAME="${HUB_CONDA_ENV:-unlearnllm}"
 PYTHON_VERSION="${HUB_PYTHON_VERSION:-3.11}"
 
 if ! command -v conda >/dev/null 2>&1; then
@@ -21,4 +21,4 @@ echo "[hub-stage] 4"
 conda run --no-capture-output -n "$ENV_NAME" python -m pip install --no-input -e "$PROJECT_ROOT[model,train,test]" "rouge-score>=0.1.2" "scipy>=1.10"
 echo "[hub-stage] 5"
 conda run --no-capture-output -n "$ENV_NAME" python -m pip check
-conda run --no-capture-output -n "$ENV_NAME" python -c "import torch, transformers, datasets, peft, unlearning_toolkit; print('CUDA available:', torch.cuda.is_available())"
+conda run --no-capture-output -n "$ENV_NAME" python -c "import torch, transformers, datasets, peft, unlearnllm; print('CUDA available:', torch.cuda.is_available())"

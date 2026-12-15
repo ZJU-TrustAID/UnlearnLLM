@@ -3,7 +3,7 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "unlearning-toolkit"
+name = "unlearnllm"
 version = "0.1.2"
 description = "Composable machine-unlearning experiment framework"
 requires-python = ">=3.10"
@@ -28,19 +28,20 @@ eval = [
     "rouge-score>=0.1.2",
     "scipy>=1.10",
 ]
-test = ["pytest>=8"]
+test = ["pytest>=8", "scikit-learn"]
 
 [project.scripts]
-unlearning-docs = "unlearning_toolkit.docs_server:main"
-unlearn = "unlearning_toolkit.cli:main"
-unlearning-online = "unlearning_toolkit.online_server:main"
+unlearning-docs = "unlearnllm.docs_server:main"
+unlearn = "unlearnllm.cli:main"
+unlearning-online = "unlearnllm.online_server:main"
 
 [tool.setuptools.packages.find]
-include = ["unlearning_toolkit*"]
+where = ["src"]
+include = ["unlearnllm*"]
 
 [tool.setuptools.package-data]
-unlearning_toolkit = ["docs_static/*", "docs_examples/*.py", "online_static/*", "online_static/lang/*.js", "messages/*.json", "evaluation/*.json"]
+unlearnllm = ["docs_static/*", "docs_examples/*.py", "online_static/*", "online_static/lang/*.js", "messages/*.json", "evaluation/*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["."]
+pythonpath = ["src"]

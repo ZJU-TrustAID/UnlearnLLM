@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from unlearning_toolkit.runtime.devices import resolve_device
+from unlearnllm.runtime.devices import resolve_device
 
 
 def cuda_stub(monkeypatch, free_memory):
@@ -41,7 +41,7 @@ def test_tie_is_stable_and_explicit_choice_is_preserved(monkeypatch):
 
 
 def test_visible_device_selection_is_applied_before_cuda(monkeypatch):
-    from unlearning_toolkit.runtime.devices import apply_visible_devices, normalize_gpus
+    from unlearnllm.runtime.devices import apply_visible_devices, normalize_gpus
     import os
     monkeypatch.setenv('CUDA_VISIBLE_DEVICES','7,3')
     monkeypatch.setitem(sys.modules,'torch',SimpleNamespace(cuda=SimpleNamespace(is_initialized=lambda:False)))

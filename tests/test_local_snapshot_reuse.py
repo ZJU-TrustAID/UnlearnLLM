@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from unlearning_toolkit.model_paths import local_model_directory, resolve_model_path
+from unlearnllm.model_paths import local_model_directory, resolve_model_path
 
 
 def resolve(root, revision='main'):

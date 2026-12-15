@@ -1,8 +1,8 @@
 from pathlib import Path
 import pytest
 
-from unlearning_toolkit.adapters import MuseAdapter, TofuAdapter, WmdpAdapter
-from unlearning_toolkit.benchmarks import parse_profile
+from unlearnllm.adapters import MuseAdapter, TofuAdapter, WmdpAdapter
+from unlearnllm.benchmarks import parse_profile
 
 
 def _profile(name, adapter, root, splits, **options):

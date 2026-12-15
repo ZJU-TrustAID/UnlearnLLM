@@ -9,9 +9,9 @@ if os.environ.get('UNLEARNING_GPU_TEST') != '1':
     pytest.skip('Set UNLEARNING_GPU_TEST=1 for real GPU tests',allow_module_level=True)
 
 from test_pipeline import local_experiment, cpu_threads, torch
-from unlearning_toolkit import Experiment
-from unlearning_toolkit.engine import TorchTrainingEngine
-from unlearning_toolkit.engine.huggingface import HuggingFaceModelFactory
+from unlearnllm import Experiment
+from unlearnllm.engine import TorchTrainingEngine
+from unlearnllm.engine.huggingface import HuggingFaceModelFactory
 
 pytestmark=pytest.mark.skipif(torch.cuda.device_count()<2,reason='Requires two visible GPUs')
 

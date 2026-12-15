@@ -1,4 +1,4 @@
-from unlearning_toolkit import (
+from unlearnllm import (
     LossSpec, MethodDefinition, ObjectiveSpec,
     load_yaml, register_method, resolve_experiment,
 )

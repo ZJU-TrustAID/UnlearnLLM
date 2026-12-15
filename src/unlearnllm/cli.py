@@ -31,6 +31,7 @@ def main(argv=None) -> int:
     export.add_argument('--overwrite', action='store_true')
     train = subparsers.add_parser("train", help="run the configured training engine")
     train.add_argument("--config", required=True)
+    train.add_argument("--web-job", action="store_true", help=argparse.SUPPRESS)
     evaluate = subparsers.add_parser("evaluate", help="run a benchmark evaluator")
     evaluate.add_argument('--metrics', nargs='+', help='Metric names, space- or comma-separated; see unlearn metric')
     evaluate.add_argument('--forget-quality', action=argparse.BooleanOptionalAction, default=None, help='Opt in to TOFU Forget Quality using a matched retain-only reference')
@@ -222,7 +223,10 @@ def main(argv=None) -> int:
             args.config,
             engine=TorchTrainingEngine(),
         )
-        result = experiment.fit()
+        from contextlib import nullcontext
+        from .model_paths import shared_tokenizers
+        with shared_tokenizers() if args.web_job else nullcontext():
+            result = experiment.fit()
         import os
         if os.environ.get("UNLEARNING_ONLINE_PROGRESS") != "1":
             training_result = result.get("training", result)

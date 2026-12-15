@@ -7,11 +7,11 @@ import shutil
 import pytest
 import yaml
 
-from unlearning_toolkit import Unlearner, load_experiment
-from unlearning_toolkit.cli import main
-from unlearning_toolkit.evaluation import BenchmarkEvaluator
-from unlearning_toolkit.loss_configs import IDKLossConfig
-from unlearning_toolkit.paths import local_path
+from unlearnllm import Unlearner, load_experiment
+from unlearnllm.cli import main
+from unlearnllm.evaluation import BenchmarkEvaluator
+from unlearnllm.loss_configs import IDKLossConfig
+from unlearnllm.paths import local_path
 from test_pipeline import local_experiment, cpu_threads
 
 
@@ -108,8 +108,8 @@ def test_python_overrides_keep_their_own_path_base(tmp_path, monkeypatch):
 
 
 def test_web_and_hub_paths_use_the_toolkit_root(tmp_path, monkeypatch):
-    from unlearning_toolkit import training_config
-    from unlearning_toolkit.hub_adapter import build_experiment_config
+    from unlearnllm import training_config
+    from unlearnllm.hub_adapter import build_experiment_config
     monkeypatch.setattr(training_config,'ROOT',tmp_path)
     elsewhere=tmp_path/'elsewhere';elsewhere.mkdir();monkeypatch.chdir(elsewhere)
     payload={'model':'./models/base','model_source':'local','output_root':'./outputs/test',
@@ -128,7 +128,7 @@ def test_web_and_hub_paths_use_the_toolkit_root(tmp_path, monkeypatch):
 def test_http_model_scan_and_snapshot_follow_deployment_layout(tmp_path, monkeypatch, integrated):
     from threading import Thread
     from urllib.request import ProxyHandler, Request, build_opener
-    from unlearning_toolkit import online_server, training_config
+    from unlearnllm import online_server, training_config
     root=tmp_path/'renamed toolkit';root.mkdir()
     if integrated:(tmp_path/'hub').mkdir()
     models=(tmp_path if integrated else root)/'models'
@@ -158,8 +158,8 @@ def test_http_model_scan_and_snapshot_follow_deployment_layout(tmp_path, monkeyp
 
 def test_missing_local_model_and_tokenizer_never_download(tmp_path, monkeypatch):
     import huggingface_hub
-    from unlearning_toolkit.model_paths import resolve_model_path
-    from unlearning_toolkit.evaluation.model_loading import resolve_tokenizer
+    from unlearnllm.model_paths import resolve_model_path
+    from unlearnllm.evaluation.model_loading import resolve_tokenizer
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(huggingface_hub,'snapshot_download',lambda **kwargs:pytest.fail('unexpected download'))
     with pytest.raises(FileNotFoundError):resolve_model_path('./missing/model',source='local')

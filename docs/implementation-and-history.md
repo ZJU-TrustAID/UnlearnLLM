@@ -14,7 +14,7 @@ TOFU／MUSE 的完整协议、参考模型自动评估与缓存、CLI／Python �
 
 ## TrustLLM Hub 接入
 
-在 TrustLLM 集成仓库中，本工具包对应 5-1「机器遗忘」，位于安全对齐之后、5-2「安全护栏」之前。新导出的 Hub YAML 使用 `chapter: "5-1"`，后端兼容此前导出的 `chapter: "4-1"`。Hub 训练工作台支持 TOFU 和 MUSE：TOFU 可选 GA、NPO、SimNPO、ME、DPO、IDK 和 RMU，MUSE 原始文本可选 GA、NPO、SimNPO、ME 和 RMU，默认只训练并保存模型；独立 CLI 保留更多实验配置。已有 Conda 和 NVIDIA 驱动时，在本目录执行 `bash setup.sh`，脚本会创建或复用 `unlearning-toolkit` 环境，安装训练和 TOFU 评估依赖，并检查 PyTorch 是否可见 CUDA。Hub 前端入口为 `/proxy/unlearning/`，同一服务内的指南为 `/proxy/unlearning/guide/`。
+在 TrustLLM 集成仓库中，本工具包对应 5-1「机器遗忘」，位于安全对齐之后、5-2「安全护栏」之前。新导出的 Hub YAML 使用 `chapter: "5-1"`，后端兼容此前导出的 `chapter: "4-1"`。Hub 训练工作台支持 TOFU 和 MUSE：TOFU 可选 GA、NPO、SimNPO、ME、DPO、IDK 和 RMU，MUSE 原始文本可选 GA、NPO、SimNPO、ME 和 RMU，默认只训练并保存模型；独立 CLI 保留更多实验配置。已有 Conda 和 NVIDIA 驱动时，在本目录执行 `bash setup.sh`，脚本会创建或复用 `unlearnllm` 环境，安装训练和 TOFU 评估依赖，并检查 PyTorch 是否可见 CUDA。Hub 前端入口为 `/proxy/unlearning/`，同一服务内的指南为 `/proxy/unlearning/guide/`。
 
 ## 训练工作台配置
 
@@ -66,7 +66,7 @@ RMU 层号从 0 开始，需按升序填写且不重复；小模型须调整默�
 
 ```bash
 conda activate un
-cd /path/to/trustllm/unlearning_toolkit
+cd /path/to/TrustLLM-Dev/UnlearnLLM
 python -m pip install -e '.[model,train,eval,test]'
 python -m pip check
 python -c "import torch; print(torch.__version__, torch.cuda.is_available())"
@@ -77,7 +77,7 @@ python -c "import torch; print(torch.__version__, torch.cuda.is_available())"
 ```bash
 conda create -n unlearning python=3.11 -y
 conda activate unlearning
-cd /path/to/unlearning_toolkit
+cd /path/to/UnlearnLLM
 # 根据 NVIDIA 驱动安装对应的 PyTorch/CUDA 包。
 python -m pip install -e '.[model,train,eval,test]' 'transformers==4.57.1'
 python -m pip check
@@ -94,7 +94,7 @@ python -m pip check
 - `configs/experiments/tofu_npo.yaml`
 - `configs/experiments/tofu_dpo.yaml`
 - `configs/experiments/tofu_idk.yaml`
-- `configs/experiments/muse_npo.yaml`：先填写模型和本地 MUSE 数据目录。
+- `configs/experiments/muse_npo.yaml` 使用官方 MUSE News 模型、独立 Llama-2 分词器和公开数据，训练后执行评估。纯本地配置见 `examples/local/muse_npo.yaml`。
 
 ```bash
 unlearn resolve --config configs/experiments/tofu_npo.yaml
@@ -102,7 +102,7 @@ unlearn validate --config configs/experiments/tofu_npo.yaml
 CUDA_VISIBLE_DEVICES=0 unlearn train --config configs/experiments/tofu_npo.yaml
 ```
 
-未安装命令行入口时，使用 `python -m unlearning_toolkit.cli` 替代 `unlearn`。
+未安装命令行入口时，使用 `python -m unlearnllm.cli` 替代 `unlearn`。
 
 `validate` 会加载/下载配置需要的数据，检查空数据、DPO/IDK 拒答文件、方法与数据是否兼容及评估前置条件，不加载模型。只检查配置与 evaluator 参数可加 `--config-only`。默认训练引擎在创建输出目录、加载模型前执行同样的预检。
 
@@ -345,8 +345,8 @@ unlearn evaluate --config /path/to/run/training_config.yaml \
 ## Python、网页与扩展
 
 ```python
-from unlearning_toolkit import Experiment
-from unlearning_toolkit.engine import TorchTrainingEngine
+from unlearnllm import Experiment
+from unlearnllm.engine import TorchTrainingEngine
 
 experiment = Experiment.from_yaml("experiment.yaml", engine=TorchTrainingEngine())
 result = experiment.fit()

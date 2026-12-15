@@ -4,6 +4,11 @@ import os
 from pathlib import Path
 
 
+PACKAGE_ROOT = Path(__file__).resolve().parent
+SOURCE_ROOT = PACKAGE_ROOT.parent
+PROJECT_ROOT = SOURCE_ROOT.parent if SOURCE_ROOT.name == "src" else SOURCE_ROOT
+
+
 def local_path(value, base=None):
     path = Path(value).expanduser()
     return (path if path.is_absolute() else Path(base or Path.cwd()) / path).resolve()
@@ -60,6 +65,7 @@ def config_paths(config, base, *, portable=False):
         elif model.get('source') is None:
             disk(model, 'name_or_path', model=True)
         disk(model, 'local_dir')
+        disk(model, 'tokenizer', model=True)
         disk(model.get('reference'), 'path')
     benchmark = result.get('benchmark')
     if isinstance(benchmark, dict):

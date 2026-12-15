@@ -7,7 +7,7 @@
 按工具包自己的忽略规则复制源文件，把目录改名后运行完整测试：414 项通过，10 项跳过。跳过项涉及显式开启的 GPU 测试、外部官方参考仓库、共享前端参考副本及原服务器本地 tokenizer。
 
 ```bash
-PYTHONPATH=. USE_TF=0 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 \
+PYTHONPATH=src USE_TF=0 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 \
   python -m pytest -q
 ```
 

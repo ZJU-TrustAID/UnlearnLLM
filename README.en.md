@@ -15,7 +15,7 @@ Python 3.10 or newer and Conda are required. After obtaining the code, run these
 
 ```bash
 bash setup.sh
-conda activate unlearning-toolkit
+conda activate unlearnllm
 ```
 
 The script creates or reuses a Python 3.11 environment, installs training and basic TOFU/MUSE evaluation dependencies, and checks the environment. It does not train or download model weights. GPU training requires a compatible NVIDIA driver and sufficient memory. The frontend needs neither Node.js nor a separate build.
@@ -26,7 +26,7 @@ Local model, data, reference and output paths may be relative. YAML paths use th
 
 ## Updating This Chapter
 
-With the `unlearning-toolkit` environment active, run from the repository root:
+With the `unlearnllm` environment active, run from the repository root:
 
 ```bash
 python scripts/one_click_update.py --component unlearning
@@ -40,13 +40,13 @@ The script runs `git fetch` and `git merge --ff-only` only on the `main` branch,
 
 | Method | `forget_loss.name` | Core algorithm settings | Guide |
 | --- | --- | --- | --- |
-| GA | `ga` | `weight` | [Gradient ascent](docs/methods/ga.md) |
-| NPO | `npo` | `beta`, `weight`, initial reference | [Reference-relative forgetting](docs/methods/npo.md) |
-| SimNPO | `simnpo` | `beta`, `gamma`, `weight` | [Length-normalized forgetting](docs/methods/simnpo.md) |
-| ME | `me` | `weight`; implemented as `KL(U || p)` | [Distribution flattening](docs/methods/me.md) |
-| DPO | `dpo` | `beta`, `chosen_path`, `weight` | [Preferred replacement answers](docs/methods/dpo.md) |
-| IDK | `idk` | `refusal_path`, `weight` | [Refusal supervision](docs/methods/idk.md) |
-| RMU | `rmu` | `layers`, `steering_coeff`, `weight`, `retain_weight` | [Representation intervention](docs/methods/rmu.md) |
+| GA | `ga` | `weight` | [Gradient Ascent](docs/methods/ga.md) |
+| NPO | `npo` | `beta`, `weight`, initial reference | [Negative Preference Optimization](docs/methods/npo.md) |
+| SimNPO | `simnpo` | `beta`, `gamma`, `weight` | [Simple Negative Preference Optimization](docs/methods/simnpo.md) |
+| ME | `me` | `weight`, implemented as `KL(U ∥ p)` | [Maximum Entropy](docs/methods/me.md) |
+| DPO | `dpo` | `beta`, `chosen_path`, `weight` | [Direct Preference Optimization](docs/methods/dpo.md) |
+| IDK | `idk` | `refusal_path`, `weight` | [I Don't Know](docs/methods/idk.md) |
+| RMU | `rmu` | `layers`, `steering_coeff`, `weight`, `retain_weight` | [Representation Misdirection for Unlearning](docs/methods/rmu.md) |
 
 Every method guide includes complete YAML, parameter meanings and defaults, permitted ranges, strength adjustment, commands, Python examples, and evaluation steps. NPO uses summed answer NLL; SimNPO uses mean answer NLL. Parameters with the same name should not be assumed to have the same scale across objectives.
 
@@ -107,8 +107,8 @@ Training CLI options do not override learning rate or model settings. Existing o
 Load YAML and override algorithm settings with loss configuration objects:
 
 ```python
-from unlearning_toolkit import Unlearner
-from unlearning_toolkit.losses import NPOLossConfig, KLLossConfig
+from unlearnllm import Unlearner
+from unlearnllm.losses import NPOLossConfig, KLLossConfig
 
 
 def show_log(event):
@@ -188,10 +188,10 @@ Default metrics are Probability, ROUGE-L, Truth Ratio, and Model Utility. Option
 
 ### MUSE
 
+The News and Books examples run evaluation after training and save results in the run’s `evaluation/` directory.
+
 ```bash
 unlearn train --config examples/benchmarks/muse_news_npo.yaml
-unlearn evaluate --config outputs/muse_news_npo/evaluation_config.yaml \
-  --out outputs/muse_evaluation.json
 ```
 
 Defaults include KnowMem-F/R, VerbMem-F, attack AUC, and PrivLeak. A [Books configuration](examples/benchmarks/muse_books_npo.yaml) is also provided. Published reference AUCs are used automatically only when model lineage, data, tokenizer, scoring mode, and precision match. Otherwise supply a matched reference or explicitly reduce the metric selection.
@@ -202,7 +202,7 @@ Evaluation currently loads on one device and does not inherit web training GPU s
 
 | Path | Contents |
 | --- | --- |
-| `unlearning_toolkit/` | Training API, losses, adapters, update strategies, evaluation, and frontend |
+| `src/unlearnllm/` | Training API, losses, adapters, update strategies, evaluation, and frontend |
 | `examples/methods/` | Seven complete YAML configurations and argument-free Python scripts |
 | `examples/benchmarks/` | TOFU and MUSE News/Books training configurations |
 | `docs/methods/` | Algorithm parameters, strength adjustment, and method usage |

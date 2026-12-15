@@ -1,4 +1,4 @@
-from unlearning_toolkit.online_server import build_training_config
+from unlearnllm.online_server import build_training_config
 
 
 def test_online_config_builds_unlearning_train_config():
@@ -68,7 +68,7 @@ def test_rmu_ignores_inactive_lora_and_preference_fields():
 
 
 def test_supervision_paths_resolve_against_toolkit_root():
-    from unlearning_toolkit.training_config import ROOT
+    from unlearnllm.training_config import ROOT
     for method, key in [('idk','refusal_path'), ('dpo','chosen_path')]:
         config = build_training_config({'model':'org/model','method':method,key:'configs/data/idk_refusals.jsonl'}, 'test')
         expected = str(ROOT / 'configs/data/idk_refusals.jsonl')
@@ -77,7 +77,7 @@ def test_supervision_paths_resolve_against_toolkit_root():
 
 
 def test_start_rejects_missing_refusal_before_spawning(tmp_path, monkeypatch):
-    from unlearning_toolkit import online_server
+    from unlearnllm import online_server
 
     monkeypatch.setattr(online_server, 'ROOT', tmp_path)
     def unexpected_spawn(*args, **kwargs):
@@ -103,13 +103,13 @@ def test_retain_loss_default_validation_and_rmu_override():
     with pytest.raises(ValueError, match='RMU retain_loss'):
         build_training_config({**base, 'method':'rmu', 'retain_loss':'kl'}, 'rmu')
     rmu = build_training_config({**base, 'method':'rmu'}, 'rmu')
-    from unlearning_toolkit.config import resolve_experiment
+    from unlearnllm.config import resolve_experiment
     assert resolve_experiment(rmu).objective.retain[0].name == 'activation_mse'
 
 
 def test_output_directory_is_exact_model_method_path(tmp_path):
-    from unlearning_toolkit.config import resolve_experiment
-    from unlearning_toolkit.hub_adapter import build_experiment_config
+    from unlearnllm.config import resolve_experiment
+    from unlearnllm.hub_adapter import build_experiment_config
 
     model = tmp_path/'model'
     payload = {'model':str(model), 'model_source':'local', 'method':'ga'}
@@ -135,7 +135,7 @@ def test_output_directory_is_exact_model_method_path(tmp_path):
 
 @pytest.mark.parametrize('method', ['ga','npo','simnpo','me','dpo','idk','rmu'])
 def test_full_update_selection_matches_hub(tmp_path, method):
-    from unlearning_toolkit.hub_adapter import build_experiment_config
+    from unlearnllm.hub_adapter import build_experiment_config
     params={'method':method,'lora':False,'lora_rank':'','lora_alpha':'','lora_dropout':''}
     config=build_training_config({'model':'org/model','model_source':'huggingface',**params}, 'test')
     assert config['update']['mode'] == ('native_local' if method=='rmu' else 'full')
@@ -176,7 +176,7 @@ def test_unified_retain_weight_overrides_legacy_rmu_alpha():
 
 
 def test_gpu_selection_and_auto_map_match_hub(tmp_path):
-    from unlearning_toolkit.hub_adapter import build_experiment_config
+    from unlearnllm.hub_adapter import build_experiment_config
     params={'gpus':[1,3],'device_map':'auto','epochs':0.5}
     config=build_training_config({'model':'org/model','model_source':'huggingface',**params},'job')
     hub=build_experiment_config({'toolkit':'unlearning','chapter':'5-1',
@@ -192,7 +192,7 @@ def test_gpu_selection_and_auto_map_match_hub(tmp_path):
 
 def test_progress_pipe_streams_carriage_returns_before_exit(tmp_path):
     import subprocess, sys, threading
-    from unlearning_toolkit.online_server import TrainingManager
+    from unlearnllm.online_server import TrainingManager
     manager=TrainingManager()
     process=subprocess.Popen([sys.executable,'-u','-c',
         "import sys; print('[阶段] 加载'); sys.stdout.write('download: 10%|x|\\rdownload: 50%|xx|\\r'); sys.stdout.flush(); input(); print('[完成] done')"],
@@ -220,7 +220,7 @@ def test_progress_pipe_streams_carriage_returns_before_exit(tmp_path):
 def test_log_offsets_keep_advancing_after_buffer_rollover(tmp_path):
     import io
     from types import SimpleNamespace
-    from unlearning_toolkit.online_server import TrainingManager
+    from unlearnllm.online_server import TrainingManager
     manager=TrainingManager()
     process=SimpleNamespace(stdout=io.StringIO(''.join(f'line {i}\n' for i in range(10005))),wait=lambda:0)
     manager.process=process;manager.job={'id':'many','status':'running'}

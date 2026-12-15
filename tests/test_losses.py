@@ -2,7 +2,7 @@ import pytest
 
 torch = pytest.importorskip("torch")
 
-from unlearning_toolkit.losses import LossContext, build_loss
+from unlearnllm.losses import LossContext, build_loss
 
 
 def test_ga_is_negative_cross_entropy():
@@ -31,7 +31,7 @@ def test_me_uniform_kl_is_finite():
 def test_npo_matches_official_sequence_sum_loss_and_gradient():
     from types import SimpleNamespace
     import torch.nn.functional as F
-    from unlearning_toolkit.engine.signals import CausalLMSignalBuilder
+    from unlearnllm.engine.signals import CausalLMSignalBuilder
 
     # Oracle: licong-lin/negative-preference-optimization commit
     # 1207bbe9a1abf502bc2d7b43a0a467d9524b4036, TOFU/data_module.py:242
@@ -69,7 +69,7 @@ def test_npo_matches_official_sequence_sum_loss_and_gradient():
 def test_dpo_matches_vlmun_sequence_sum_loss_and_gradients(beta):
     from types import SimpleNamespace
     import torch.nn.functional as F
-    from unlearning_toolkit.engine.signals import CausalLMSignalBuilder
+    from unlearnllm.engine.signals import CausalLMSignalBuilder
 
     # Reference: vlmun/behavior/unlearning/losses.py::DPOLoss and
     # trainers/utils/trainer_utils.py::sequence_nll. Use unequal answer lengths

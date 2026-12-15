@@ -13,7 +13,7 @@ from urllib.request import Request, urlopen
 import pytest
 import yaml
 
-from unlearning_toolkit import docs_server, hub_adapter, lang, online_server, progress
+from unlearnllm import docs_server, hub_adapter, lang, online_server, progress
 
 HAN = re.compile(r"[\u4e00-\u9fff]")
 PAYLOAD = {'model': 'org/model', 'model_source': 'huggingface', 'method': 'npo'}

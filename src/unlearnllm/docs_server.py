@@ -13,20 +13,19 @@ from urllib.parse import parse_qs, urlsplit
 import yaml
 
 from . import LOSSES, METHODS
+from .paths import PACKAGE_ROOT, PROJECT_ROOT as ROOT
 from .lang import env_lang, request_context, request_lang, tr
 
 
-ROOT = Path(__file__).resolve().parent.parent
-STATIC_ROOT = Path(__file__).resolve().parent / "docs_static"
-EXAMPLES_ROOT = Path(__file__).resolve().parent / "docs_examples"
+STATIC_ROOT = PACKAGE_ROOT / "docs_static"
+EXAMPLES_ROOT = PACKAGE_ROOT / "docs_examples"
 
 
 def source_files() -> dict[str, Path]:
-    package_root = ROOT / "unlearning_toolkit"
     paths = [
         ROOT / "README.md",
         ROOT / "pyproject.toml",
-        *package_root.glob("*.py"),
+        *PACKAGE_ROOT.glob("*.py"),
         *ROOT.glob("configs/**/*.yaml"),
     ]
     return {path.relative_to(ROOT).as_posix(): path for path in paths if path.is_file()}

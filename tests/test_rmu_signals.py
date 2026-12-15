@@ -5,10 +5,10 @@ pytest.importorskip("transformers")
 
 from transformers import LlamaConfig, LlamaForCausalLM
 
-from unlearning_toolkit.engine.signals import CausalLMSignalBuilder
-from unlearning_toolkit.losses import LossContext, LossRequirements, build_loss
-from unlearning_toolkit.runtime.reference import ReferenceModel
-from unlearning_toolkit.updates import NativeLocalUpdate, resolve_rmu_layers
+from unlearnllm.engine.signals import CausalLMSignalBuilder
+from unlearnllm.losses import LossContext, LossRequirements, build_loss
+from unlearnllm.runtime.reference import ReferenceModel
+from unlearnllm.updates import NativeLocalUpdate, resolve_rmu_layers
 
 
 @pytest.fixture

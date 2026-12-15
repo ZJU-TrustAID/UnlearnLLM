@@ -10,7 +10,7 @@
 
 ```bash
 bash setup.sh
-conda activate unlearning-toolkit
+conda activate unlearnllm
 ```
 
 默认脚本创建或复用 Python 3.11 环境，安装训练依赖、ROUGE 与 SciPy 等评估依赖，并检查 PyTorch CUDA。脚本不启动训练或下载模型权重。已有环境可重跑补装，无须删除重建。
@@ -46,7 +46,7 @@ unlearn train --config examples/methods/npo.yaml
 | `warmup_ratio` / `warmup_steps` | 默认 0 | 学习率预热设置 |
 | `gpus` | 示例显式 `[]` | 非空时指定物理可见设备；空列表继承启动进程设置 |
 | `training.mixed_precision` | 示例显式 `bf16` | 训练计算的混合精度，与权重加载精度分别配置 |
-| `evaluation: false` | 教学示例显式设置 | 不自动执行训练后评估；成功保存后仍生成评估 YAML |
+| `evaluation: false` | 仅训练示例 | 不自动执行训练后评估；成功保存后仍生成评估 YAML |
 
 解析器和运行器默认值与教学示例值分开记录，不把示例学习率或 LoRA dropout 当作框架默认值。所有方法都需要按模型、数据和显存调整运行参数。
 
@@ -101,8 +101,8 @@ update:
 以 [NPO 无参脚本](../examples/methods/train_npo.py)为例：
 
 ```python
-from unlearning_toolkit import Unlearner
-from unlearning_toolkit.losses import NPOLossConfig, KLLossConfig
+from unlearnllm import Unlearner
+from unlearnllm.losses import NPOLossConfig, KLLossConfig
 
 
 def show_log(event):
@@ -143,7 +143,7 @@ direct 布局的模型文件和训练配置直接保存在 `output.root`。LoRA 
 unlearn evaluate --config outputs/my_experiment/evaluation_config.yaml
 ```
 
-生成评估配置不自动执行评估。原有显式 `after_training` 配置仍按其设置执行；本批教学 YAML 为 `evaluation: false`。评估指标、参考条件和显存按 [TOFU](benchmarks/tofu.md)、[MUSE](benchmarks/muse.md)说明处理；评估当前单设备加载，不继承网页训练多卡选择。
+生成评估配置不自动执行评估。原有显式 `after_training` 配置仍按其设置执行；MUSE NPO 示例默认在训练后评估。评估指标、参考条件和显存按 [TOFU](benchmarks/tofu.md)、[MUSE](benchmarks/muse.md)说明处理；评估当前单设备加载，不继承网页训练多卡选择。
 
 已有旧结果可补生成：
 

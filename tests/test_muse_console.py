@@ -1,10 +1,10 @@
 import pytest
 import yaml
 
-from unlearning_toolkit.training_config import build_training_config
-from unlearning_toolkit.hub_adapter import build_experiment_config, main
-from unlearning_toolkit.config import resolve_experiment
-from unlearning_toolkit.adapters import load_experiment_data
+from unlearnllm.training_config import build_training_config
+from unlearnllm.hub_adapter import build_experiment_config, main
+from unlearnllm.config import resolve_experiment
+from unlearnllm.adapters import load_experiment_data
 
 
 @pytest.mark.parametrize('corpus', ['news','books'])

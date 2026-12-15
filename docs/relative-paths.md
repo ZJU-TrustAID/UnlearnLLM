@@ -49,12 +49,12 @@ unlearn train --config examples/local/tofu_npo.yaml
 unlearn evaluate --config outputs/local_tofu_npo/evaluation_config.yaml
 ```
 
-MUSE 使用 `examples/local/muse_npo.yaml`，对应输出为 `outputs/local_muse_npo/`。请先按资源要求选择可计算的指标；隐私指标可能还需要匹配的参考模型或参考统计。
+本地 News 示例 `examples/local/muse_npo.yaml` 从 `models/muse-model/` 读取模型和分词器，从 `data/muse/news/raw/` 读取训练数据。训练前请准备同级的 `knowmem/`、`verbmem/` 和 `privleak/` 评估文件。训练后自动评估 KnowMem-F/R、VerbMem-F 和隐私攻击 AUC，结果写入 `outputs/local_muse_npo/evaluation/`。如需 PrivLeak，请另配匹配的参考统计或参考模型。
 
 Python 使用同一配置：
 
 ```python
-from unlearning_toolkit import Unlearner
+from unlearnllm import Unlearner
 
 def show_log(event):
     print(event["line"], flush=True)

@@ -1,10 +1,10 @@
 # 机器遗忘“实践与应用”配套配置
 
-在 `unlearning_toolkit` 根目录准备环境：
+在 `UnlearnLLM` 根目录准备环境：
 
 ```bash
 bash setup.sh
-conda activate unlearning-toolkit
+conda activate unlearnllm
 ```
 
 安装脚本创建或复用环境并补装依赖，不运行训练。网页入口为：

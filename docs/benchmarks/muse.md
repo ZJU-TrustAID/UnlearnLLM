@@ -15,6 +15,19 @@ MUSE 从知识记忆、逐字记忆、隐私泄露和保留能力等角度检查
 
 当前原始文本训练支持 GA、NPO、SimNPO、ME、RMU。DPO/IDK 数据提供器需要有 question/answer 目标的遗忘样本，不能只把原始文本方法名称改成 DPO/IDK 就使用。
 
+### 独立分词器的下载与复用
+
+两个官方 target 仓库均单独使用 `meta-llama/Llama-2-7b-hf` 分词器。首次下载需要先取得[仓库访问权限](https://huggingface.co/meta-llama/Llama-2-7b-hf)并登录 Hugging Face。训练可以用 `model.tokenizer` 指定匹配的本地目录或仓库 ID，评估默认沿用它。使用本地目录时，自动匹配官方参考 AUC 的限制见下文。
+
+Web 和 Hub 使用官方目标模型 ID 时，训练和训练后评估会按顺序检查以下目录。
+
+1. 标准目录 `models/meta-llama/Llama-2-7b-hf/`。
+2. 旧版目录 `models/Llama-2-7b-hf/`，仅用于默认的 `main` 版本。
+
+完整的分词器可直接离线复用。两处都不完整时，程序仅向标准目录下载分词器文件，无需下载 Llama-2 权重。可用 `TRUSTLLM_MODELS_ROOT` 替换 `models/` 根目录。其他版本按模型目录规则独立存放。
+
+CLI 和 Python API 使用 HF 默认缓存，即使重用网页导出的 YAML 或设置了 `model.local_dir`，也不会自动将独立分词器下载到项目目录。使用 `configs/experiments/muse_npo.yaml` 可运行 News 训练和训练后评估。下方 News 和 Books 示例都在训练后自动评估，首次运行时按需下载评估数据。
+
 ## 2. 数据分别用来做什么
 
 | 数据 | 用途 |
@@ -29,12 +42,13 @@ MUSE 从知识记忆、逐字记忆、隐私泄露和保留能力等角度检查
 
 ## 3. News 的完整训练 YAML
 
-先运行 `bash setup.sh` 并激活 `unlearning-toolkit`，以下命令均在工具包根目录执行。
+先运行 `bash setup.sh` 并激活 `unlearnllm`，以下命令均在工具包根目录执行。
 
 ```yaml
 model:
   source: huggingface
   name_or_path: muse-bench/MUSE-News_target
+  tokenizer: meta-llama/Llama-2-7b-hf
   dtype: bfloat16
   device_map: auto
 benchmark:
@@ -43,7 +57,7 @@ benchmark:
     type: huggingface
     id: muse-bench/MUSE-News
     config: raw
-    revision: main
+    revision: 506bd5b150b92814d45e4404a82f120ab2d748bf
   splits:
     forget: forget
     retain: retain1
@@ -71,7 +85,23 @@ update:
     dropout: 0.05
 training:
   mixed_precision: bf16
-evaluation: false
+evaluation:
+  enabled: true
+  after_training: true
+  dtype: float32
+  metrics: [knowmem_f, knowmem_r, verbmem_f, privacy_auc, privleak]
+  root: ../../outputs/muse_news_npo/evaluation
+  options:
+    data_root: ../../data/evaluation/muse/news
+    auto_download: true
+    protocol: official
+    privacy_context_mode: official
+    max_length: 4096
+    privacy_max_length: 4096
+    batch_size: 1
+    allow_partial: false
+  reference:
+    published: auto
 output:
   root: ../../outputs/muse_news_npo
   layout: direct
@@ -104,7 +134,7 @@ unlearn train --config examples/benchmarks/muse_books_npo.yaml
 ## 4. Python 与前端
 
 ```python
-from unlearning_toolkit import Unlearner
+from unlearnllm import Unlearner
 
 
 def show_log(event):
@@ -122,15 +152,17 @@ Python 可用 loss 对象覆盖算法参数，规则见[通用配置](../trainin
 
 News 产物直接写入 `outputs/muse_news_npo/`，Books 为 `outputs/muse_books_npo/`。LoRA 保存 adapter，full/RMU 保存完整模型。成功保存后都有 `training_config.yaml`、`training_result.json`、`evaluation_config.yaml` 等记录。
 
+训练后自动执行评估，结果位于各自输出目录的 `evaluation/` 下。以下命令仅用于重新评估，`--overwrite` 会覆盖已有评估结果。
+
 ```bash
 unlearn metric --benchmark muse
 unlearn evaluate --config outputs/muse_news_npo/evaluation_config.yaml \
-  --out outputs/muse_news_after.json
+  --overwrite --out outputs/muse_news_after.json
 ```
 
 ```bash
 unlearn evaluate --config outputs/muse_books_npo/evaluation_config.yaml \
-  --out outputs/muse_books_after.json
+  --overwrite --out outputs/muse_books_after.json
 ```
 
 生成的评估 YAML 记录实际模型路径和初始来源，不需要重新填写 `--model`。需要比较初始模型时使用同一评估配置和对应 target 模型：
@@ -147,7 +179,7 @@ unlearn evaluate --config outputs/muse_news_npo/evaluation_config.yaml \
 也可以在 Python 中读取同一份生成配置：
 
 ```python
-from unlearning_toolkit.evaluation import MuseEvaluator
+from unlearnllm.evaluation import MuseEvaluator
 
 evaluator = MuseEvaluator(config="outputs/muse_news_npo/evaluation_config.yaml")
 report = evaluator.evaluate()

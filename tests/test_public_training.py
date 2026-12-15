@@ -3,8 +3,8 @@ import json
 from pathlib import Path
 import pytest
 from test_pipeline import local_experiment, cpu_threads
-from unlearning_toolkit import Unlearner, TrainingCancelled
-from unlearning_toolkit.losses import RMULossConfig
+from unlearnllm import Unlearner, TrainingCancelled
+from unlearnllm.losses import RMULossConfig
 
 
 def test_owned_worker_trains_and_returns_only_artifact_summary(local_experiment,tmp_path,monkeypatch):
@@ -53,8 +53,8 @@ def test_rmu_without_retain_skips_reference_and_retain_data(local_experiment,tmp
 
 
 def test_evaluator_infers_benchmark_from_saved_output(local_experiment,tmp_path):
-    from unlearning_toolkit import Experiment
-    from unlearning_toolkit.evaluation import BenchmarkEvaluator
+    from unlearnllm import Experiment
+    from unlearnllm.evaluation import BenchmarkEvaluator
     config,_,_,_=local_experiment
     config['evaluation']={'enabled':False}
     output=tmp_path/'saved';output.mkdir()

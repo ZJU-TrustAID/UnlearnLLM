@@ -15,18 +15,18 @@ from tokenizers import Tokenizer
 from tokenizers.models import WordLevel
 from tokenizers.pre_tokenizers import Whitespace
 from transformers import LlamaConfig, LlamaForCausalLM, PreTrainedTokenizerFast
-from unlearning_toolkit import Experiment, load_experiment, resolve_experiment
-from unlearning_toolkit.engine import TorchTrainingEngine
-from unlearning_toolkit.engine.data import build_default_data_module
-from unlearning_toolkit.engine.signals import CausalLMSignalBuilder
-from unlearning_toolkit.losses import LossContext, build_loss
-from unlearning_toolkit.evaluation import EvaluationOrchestrator
-from unlearning_toolkit.evaluation.model_loading import load_model
-from unlearning_toolkit.evaluation.qa import score_qa
-from unlearning_toolkit.evaluation.tofu import forget_quality, truth_statistics
-from unlearning_toolkit.evaluation.privleak import _auc, _token_log_probs, normalized_privleak
-from unlearning_toolkit.data import CanonicalExample
-from unlearning_toolkit.validation import validate_experiment
+from unlearnllm import Experiment, load_experiment, resolve_experiment
+from unlearnllm.engine import TorchTrainingEngine
+from unlearnllm.engine.data import build_default_data_module
+from unlearnllm.engine.signals import CausalLMSignalBuilder
+from unlearnllm.losses import LossContext, build_loss
+from unlearnllm.evaluation import EvaluationOrchestrator
+from unlearnllm.evaluation.model_loading import load_model
+from unlearnllm.evaluation.qa import score_qa
+from unlearnllm.evaluation.tofu import forget_quality, truth_statistics
+from unlearnllm.evaluation.privleak import _auc, _token_log_probs, normalized_privleak
+from unlearnllm.data import CanonicalExample
+from unlearnllm.validation import validate_experiment
 
 
 @pytest.fixture(autouse=True)
@@ -235,7 +235,7 @@ def test_muse_local_pipeline_and_optional_reference_auc(local_experiment, tmp_pa
 
 
 def test_evaluator_uses_overridden_splits(local_experiment):
-    from unlearning_toolkit.evaluation.orchestrator import evaluator_specs
+    from unlearnllm.evaluation.orchestrator import evaluator_specs
     config, _, _, _ = local_experiment
     config['benchmark']['splits']['eval'] = {'forget':'heldout-forget','retain':'heldout-retain'}
     spec = resolve_experiment(config)
@@ -258,7 +258,7 @@ def test_me_ignores_unsupervised_positions(local_experiment):
 
 
 def test_validate_cli_and_re_evaluate_cli(local_experiment,tmp_path,capsys):
-    from unlearning_toolkit.cli import main
+    from unlearnllm.cli import main
     config,_,_,_ = local_experiment
     path = tmp_path/'experiment.yaml'
     path.write_text(yaml.safe_dump(config))
@@ -293,8 +293,8 @@ def test_max_steps_overrides_epoch_count(local_experiment):
 
 
 def test_muse_chunks_bound_batch_size_and_preserve_bos(local_experiment):
-    from unlearning_toolkit.engine.data import MuseTokenChunks
-    from unlearning_toolkit.collators import MuseCollator
+    from unlearnllm.engine.data import MuseTokenChunks
+    from unlearnllm.collators import MuseCollator
     _,_,tokenizer,_ = local_experiment
     tokenizer.pad_token = tokenizer.bos_token
     examples = [CanonicalExample('x','forget','generation',' '.join(['Alice']*20))]
@@ -307,7 +307,7 @@ def test_muse_chunks_bound_batch_size_and_preserve_bos(local_experiment):
 
 
 def test_tofu_reference_protocol_runs_and_requires_reference(local_experiment,tmp_path):
-    from unlearning_toolkit.evaluation.tofu import TofuForgetEvaluator, TofuRetainEvaluator
+    from unlearnllm.evaluation.tofu import TofuForgetEvaluator, TofuRetainEvaluator
     config,model,tokenizer,_ = local_experiment
     root = Path(config['benchmark']['root'])
     rows = [{'question':'Who is Alice','answer':'doctor','paraphrased_answer':'writer',
@@ -329,8 +329,8 @@ def test_tofu_reference_protocol_runs_and_requires_reference(local_experiment,tm
 
 
 def test_muse_rouge_uses_f1_without_stemming(local_experiment, monkeypatch):
-    from unlearning_toolkit.evaluation.muse import MuseForgetEvaluator
-    from unlearning_toolkit.evaluation import muse
+    from unlearnllm.evaluation.muse import MuseForgetEvaluator
+    from unlearnllm.evaluation import muse
     _,model,tokenizer,_ = local_experiment
     monkeypatch.setattr(muse,'generate_completions',lambda *args,**kwargs:['doctor writer'])
     score,_ = MuseForgetEvaluator()._generate(model,tokenizer,['Who is Alice'],['doctor'],1)
@@ -338,7 +338,7 @@ def test_muse_rouge_uses_f1_without_stemming(local_experiment, monkeypatch):
 
 
 def test_rmu_padding_does_not_change_loss():
-    from unlearning_toolkit.losses import _activation_mse
+    from unlearnllm.losses import _activation_mse
     actual = torch.tensor([[[[1.,2.],[100.,200.]]]])
     target = torch.zeros_like(actual)
     assert _activation_mse(actual,target,torch.tensor([[1,0]])).item() == pytest.approx(2.5)
@@ -348,8 +348,8 @@ def test_rmu_padding_does_not_change_loss():
 @pytest.mark.parametrize('retain_loss', ['ce', 'kl'])
 @pytest.mark.parametrize('lora', [True, False])
 def test_console_method_config_trains_on_local_tiny_model(local_experiment, tmp_path, method, retain_loss, lora):
-    from unlearning_toolkit.training_config import build_training_config
-    from unlearning_toolkit.hub_adapter import build_experiment_config
+    from unlearnllm.training_config import build_training_config
+    from unlearnllm.hub_adapter import build_experiment_config
 
     fixture, initial, _, refusal = local_experiment
     params = {'method':method, 'retain_loss':retain_loss, 'lora':lora, 'beta':0.23, 'gamma':0.5, 'layers':'0,1,2', 'steering_coeff':1.5, 'retain_weight':3.0,
@@ -402,7 +402,7 @@ def test_fractional_epochs_respect_partial_accumulation(local_experiment):
 @pytest.mark.parametrize('method',['ga','npo','simnpo','me','rmu'])
 @pytest.mark.parametrize('retain_loss',['ce','kl'])
 def test_muse_console_config_real_training(local_experiment,tmp_path,method,retain_loss):
-    from unlearning_toolkit.training_config import build_training_config
+    from unlearnllm.training_config import build_training_config
     fixture, _, _, _=local_experiment
     raw=tmp_path/'raw';raw.mkdir()
     for split in ['forget','retain1']:
@@ -427,8 +427,8 @@ def test_muse_console_config_real_training(local_experiment,tmp_path,method,reta
 @pytest.mark.parametrize('method',['ga','npo','simnpo','me','dpo','idk','rmu'])
 def test_auto_chat_format_trains_and_evaluates_every_method(local_experiment,tmp_path,method):
     from test_prompting import TEMPLATES
-    from unlearning_toolkit.adapters import load_experiment_data
-    from unlearning_toolkit.prompting import prompt_tokens
+    from unlearnllm.adapters import load_experiment_data
+    from unlearnllm.prompting import prompt_tokens
     config, _, tokenizer, refusal=local_experiment
     tokenizer.chat_template=TEMPLATES['chatml']
     tokenizer.save_pretrained(config['model']['name_or_path'])

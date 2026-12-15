@@ -2,12 +2,12 @@ import json
 import pytest
 import yaml
 
-from unlearning_toolkit.hub_adapter import _write_result, build_experiment_config, main
+from unlearnllm.hub_adapter import _write_result, build_experiment_config, main
 
 
 @pytest.fixture(autouse=True)
 def isolated_models_root(tmp_path, monkeypatch):
-    from unlearning_toolkit import training_config
+    from unlearnllm import training_config
     monkeypatch.setattr(training_config, 'default_models_root', lambda root: tmp_path / 'models')
 
 
@@ -45,7 +45,7 @@ def test_hub_adapter_dry_run_writes_result(tmp_path, chapter):
 
 
 def test_hub_result_keeps_evaluation_metrics_structured(tmp_path):
-    from unlearning_toolkit.evaluation.base import EvaluationResult
+    from unlearnllm.evaluation.base import EvaluationResult
 
     evaluation = EvaluationResult("tofu", "model", "forget", {"truth_ratio": 0.4}, ["metrics.json"])
     _write_result(tmp_path, status="succeeded", summary="done", data={"evaluation": {"forget": evaluation}})
@@ -56,8 +56,8 @@ def test_hub_result_keeps_evaluation_metrics_structured(tmp_path):
 
 @pytest.mark.parametrize("source,model", [("hf", "locuslab/tofu_ft_llama2-7b"), ("local_path", "/tmp/tofu-model")])
 def test_console_and_hub_preserve_the_same_training_settings(tmp_path, source, model):
-    from unlearning_toolkit.online_server import build_training_config
-    from unlearning_toolkit.config import load_experiment
+    from unlearnllm.online_server import build_training_config
+    from unlearnllm.config import load_experiment
 
     params = {"method": "npo", "forget_split": "forget10", "retain_split": "retain90",
               "epochs": 3, "batch_size": 2, "max_steps": 12, "gradient_accumulation_steps": 4,
@@ -85,7 +85,7 @@ def test_console_and_hub_preserve_the_same_training_settings(tmp_path, source, m
 
 def test_manifest_defaults_match_console_defaults(tmp_path):
     from pathlib import Path
-    from unlearning_toolkit.online_server import build_training_config
+    from unlearnllm.online_server import build_training_config
 
     manifest = yaml.safe_load((Path(__file__).parents[1] / "chapter.yaml").read_text())
     params = {param["key"]: param["default"] for param in manifest["params"]}
@@ -104,8 +104,8 @@ def test_manifest_defaults_match_console_defaults(tmp_path):
 @pytest.mark.parametrize('method', ['ga', 'npo', 'simnpo', 'me', 'dpo', 'idk', 'rmu'])
 @pytest.mark.parametrize('retain_loss', ['ce', 'kl'])
 def test_every_method_matches_console_and_runs_hub_preflight(tmp_path, method, retain_loss):
-    from unlearning_toolkit.training_config import build_training_config
-    from unlearning_toolkit.config import load_experiment
+    from unlearnllm.training_config import build_training_config
+    from unlearnllm.config import load_experiment
 
     params = {'method': method, 'retain_loss':retain_loss, 'beta': 0.25, 'gamma': 0.6,
               'layers': '0, 1, 2', 'steering_coeff': 2.5, 'retain_weight':3.0}
@@ -149,7 +149,7 @@ def test_hub_missing_preference_data_reports_failure_before_training(tmp_path):
 
 def test_manifest_advertises_supported_training_methods():
     from pathlib import Path
-    from unlearning_toolkit.training_config import TRAINING_METHODS
+    from unlearnllm.training_config import TRAINING_METHODS
 
     manifest = yaml.safe_load((Path(__file__).parents[1] / 'chapter.yaml').read_text())
     method = next(param for param in manifest['params'] if param['key'] == 'method')

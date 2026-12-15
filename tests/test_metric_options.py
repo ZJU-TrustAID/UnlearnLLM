@@ -4,13 +4,13 @@ from pathlib import Path
 from types import SimpleNamespace
 import pytest
 
-from unlearning_toolkit import cli
-from unlearning_toolkit.evaluation import TofuEvaluator, MuseEvaluator
-from unlearning_toolkit.evaluation.catalog import metric_selection
-from unlearning_toolkit.evaluation.orchestrator import evaluator_specs, EvaluationOrchestrator
-from unlearning_toolkit.evaluation.reference_search import find_tofu_reference
-from unlearning_toolkit.evaluation import published_muse
-from unlearning_toolkit.evaluation.artifacts import digest
+from unlearnllm import cli
+from unlearnllm.evaluation import TofuEvaluator, MuseEvaluator
+from unlearnllm.evaluation.catalog import metric_selection
+from unlearnllm.evaluation.orchestrator import evaluator_specs, EvaluationOrchestrator
+from unlearnllm.evaluation.reference_search import find_tofu_reference
+from unlearnllm.evaluation import published_muse
+from unlearnllm.evaluation.artifacts import digest
 from test_pipeline import local_experiment, cpu_threads
 from test_complete_evaluation import tofu_data, muse_data
 
@@ -122,7 +122,7 @@ def test_published_auc_rejects_mismatched_inputs(monkeypatch,change):
 
 def test_cached_muse_data_needs_no_datasets_import(tmp_path,monkeypatch):
     import sys
-    from unlearning_toolkit.evaluation.muse_data import ensure_muse_data
+    from unlearnllm.evaluation.muse_data import ensure_muse_data
     target=tmp_path/'privleak';target.mkdir()
     (target/'forget.json').write_text('[{"text":"cached"}]')
     monkeypatch.setitem(sys.modules,'datasets',None)
@@ -131,7 +131,7 @@ def test_cached_muse_data_needs_no_datasets_import(tmp_path,monkeypatch):
 
 def test_muse_missing_data_download_is_pinned_and_cached(tmp_path,monkeypatch):
     import sys
-    from unlearning_toolkit.evaluation.muse_data import ensure_muse_data
+    from unlearnllm.evaluation.muse_data import ensure_muse_data
     calls=[]
     def load(repo, config, **kwargs):
         calls.append((repo,config,kwargs))
@@ -146,7 +146,7 @@ def test_muse_missing_data_download_is_pinned_and_cached(tmp_path,monkeypatch):
 
 def test_tofu_probability_downloads_only_required_data(tmp_path,monkeypatch):
     import sys
-    from unlearning_toolkit.evaluation.tofu import TofuForgetEvaluator
+    from unlearnllm.evaluation.tofu import TofuForgetEvaluator
     calls=[]
     def load(repo, config, **kwargs):
         calls.append((repo,config))
@@ -178,14 +178,14 @@ def test_python_explicit_false_disables_yaml_metric(local_experiment):
 
 def test_tokenizer_download_error_preserves_cause(monkeypatch):
     import huggingface_hub
-    from unlearning_toolkit.evaluation.model_loading import resolve_tokenizer
+    from unlearnllm.evaluation.model_loading import resolve_tokenizer
     monkeypatch.setattr(huggingface_hub,'snapshot_download',lambda *a,**kw:(_ for _ in ()).throw(PermissionError('403 forbidden')))
     with pytest.raises(RuntimeError,match='authorization.*403 forbidden'):
         resolve_tokenizer('meta-llama/Llama-2-7b-hf')
 
 
 def test_muse_auto_reference_end_to_end(local_experiment,tmp_path,monkeypatch):
-    from unlearning_toolkit.evaluation.api import EvaluationReport
+    from unlearnllm.evaluation.api import EvaluationReport
     config,model,tokenizer,_=local_experiment;root=muse_data(config,tmp_path)
     rows={role:json.loads((root/'privleak'/f'{role}.json').read_text()) for role in ('forget','retain','holdout')}
     monkeypatch.setitem(published_muse.PUBLISHED['corpora'],'news',dict(published_muse.PUBLISHED['corpora']['news'],privacy_data_digest=digest(rows)))
@@ -230,7 +230,7 @@ def test_disabled_forget_quality_ignores_unused_reference_artifact(local_experim
 
 @pytest.mark.parametrize('name',['tofu_full.yaml','muse_news_full.yaml','muse_books_full.yaml'])
 def test_shipped_evaluation_presets_resolve_without_model_loading(name):
-    from unlearning_toolkit.config import load_experiment
+    from unlearnllm.config import load_experiment
     root=Path(__file__).parents[1]
     spec=load_experiment(root/'configs/evaluation'/name,collision='overwrite')
     entries=evaluator_specs(spec)

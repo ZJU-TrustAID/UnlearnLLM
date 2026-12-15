@@ -1,7 +1,7 @@
 """Run from the toolkit root: python examples/methods/train_rmu.py"""
 from pathlib import Path
-from unlearning_toolkit import Unlearner
-from unlearning_toolkit.losses import RMULossConfig
+from unlearnllm import Unlearner
+from unlearnllm.losses import RMULossConfig
 
 
 def show_log(event):

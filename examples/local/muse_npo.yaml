@@ -28,7 +28,11 @@ batch_size: 1
 max_length: 512
 gpus: []
 evaluation:
-  enabled: false
+  enabled: true
+  after_training: true
+  root: ../../outputs/local_muse_npo/evaluation
+  # PrivLeak additionally requires a matched reference for this local model.
+  metrics: [knowmem_f, knowmem_r, verbmem_f, privacy_auc]
   options:
     data_root: ../../data/muse/news
     corpus: news

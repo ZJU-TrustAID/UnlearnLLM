@@ -21,12 +21,12 @@ from . import release_metadata
 from . import __version__
 from .lang import tr, request_lang, request_context, current_lang, lang_env, env_lang
 from .config import load_experiment
+from .paths import PACKAGE_ROOT, PROJECT_ROOT as ROOT, SOURCE_ROOT
 from .training_config import build_training_config
 from .docs_server import build_catalog, source_files, STATIC_ROOT as DOCS_STATIC
 
 
-ROOT = Path(__file__).resolve().parent.parent
-STATIC = Path(__file__).resolve().parent / "online_static"
+STATIC = PACKAGE_ROOT / "online_static"
 UPDATE_SCRIPT = ROOT / "scripts" / "one_click_update.py"
 REPORT_URL = "https://trustllm.trustaid.net/api/toolkit/updates/"
 
@@ -126,10 +126,10 @@ class TrainingManager:
         env = {**os.environ, **lang_env()}
         env["PYTHONUNBUFFERED"] = "1"
         env["UNLEARNING_ONLINE_PROGRESS"] = "1"
-        env["PYTHONPATH"] = str(ROOT) + os.pathsep + env.get("PYTHONPATH", "")
+        env["PYTHONPATH"] = str(SOURCE_ROOT) + os.pathsep + env.get("PYTHONPATH", "")
         if gpu_ids:
             env["CUDA_VISIBLE_DEVICES"] = ",".join(gpu_ids)
-        command = [sys.executable, "-u", "-m", "unlearning_toolkit.cli", "train", "--config", str(config_path)]
+        command = [sys.executable, "-u", "-m", "unlearnllm.cli", "train", "--web-job", "--config", str(config_path)]
         process = subprocess.Popen(command, cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1, start_new_session=True)
         with self.lock:
             self.log_base = 0

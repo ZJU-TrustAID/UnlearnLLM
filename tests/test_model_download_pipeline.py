@@ -4,9 +4,9 @@ from pathlib import Path
 import shutil
 
 from test_pipeline import local_experiment, cpu_threads
-from unlearning_toolkit import Experiment
-from unlearning_toolkit.engine import TorchTrainingEngine
-from unlearning_toolkit.evaluation.model_loading import load_model
+from unlearnllm import Experiment
+from unlearnllm.engine import TorchTrainingEngine
+from unlearnllm.evaluation.model_loading import load_model
 
 
 def test_web_hf_training_and_adapter_reload_use_download_directory(local_experiment, tmp_path, monkeypatch):
@@ -34,3 +34,31 @@ def test_web_hf_training_and_adapter_reload_use_download_directory(local_experim
     assert all(item == {'repo_id': 'org/tiny', 'revision': 'v1', 'local_dir': str(destination)} for item in downloaded)
     assert model.config._name_or_path == str(destination)
     assert tokenizer is not None
+
+
+def test_muse_weights_and_separate_tokenizer_load_offline(local_experiment, tmp_path, monkeypatch):
+    from unlearnllm import resolve_experiment
+    from unlearnllm.engine.huggingface import HuggingFaceModelFactory
+    from unlearnllm.model_paths import shared_tokenizers
+
+    config, model, tokenizer, _ = local_experiment
+    root = tmp_path / 'models'
+    monkeypatch.setenv('TRUSTLLM_MODELS_ROOT', str(root))
+    repo = 'muse-bench/MUSE-News_target'
+    weights = root / repo
+    model.save_pretrained(weights)
+    tokenizer.save_pretrained(root / 'meta-llama/Llama-2-7b-hf')
+    config['model'].update(source='huggingface', name_or_path=repo, local_dir=str(weights))
+    config['benchmark'].update(name='muse', adapter='muse')
+    spec = resolve_experiment(config)
+
+    def no_network(*args, **kwargs):
+        raise AssertionError('Unexpected download')
+
+    monkeypatch.setattr('huggingface_hub.snapshot_download', no_network)
+    with shared_tokenizers():
+        bundle = HuggingFaceModelFactory().load(spec)
+        _, eval_tokenizer = load_model(repo, device='cpu', local_dir=weights,
+                                       tokenizer_source=spec.raw['evaluation']['tokenizer'])
+    assert bundle.tokenizer.get_vocab() == eval_tokenizer.get_vocab() == tokenizer.get_vocab()
+    assert not (weights / 'tokenizer.json').exists()

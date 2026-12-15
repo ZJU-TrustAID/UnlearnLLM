@@ -7,10 +7,10 @@ from tokenizers import Tokenizer
 from tokenizers.models import WordLevel
 from tokenizers.pre_tokenizers import Whitespace
 
-from unlearning_toolkit.prompting import auto_format, qa_tokens, prompt_tokens, remember_auto_format
-from unlearning_toolkit.collators import QACollator, PreferenceCollator
-from unlearning_toolkit.data import CanonicalExample
-from unlearning_toolkit.evaluation.tofu import _examples
+from unlearnllm.prompting import auto_format, qa_tokens, prompt_tokens, remember_auto_format
+from unlearnllm.collators import QACollator, PreferenceCollator
+from unlearnllm.data import CanonicalExample
+from unlearnllm.evaluation.tofu import _examples
 
 TEMPLATES = {
  'chatml': "{% for m in messages %}{{ '<|im_start|>' + m['role'] + '\\n' + m['content'] + '<|im_end|>\\n' }}{% endfor %}{% if add_generation_prompt %}{{ '<|im_start|>assistant\\n' }}{% endif %}",
@@ -34,7 +34,7 @@ def test_chat_training_mask_and_generation_prefix_match(template,tmp_path):
     tokenizer=make_tokenizer(template)
     example=CanonicalExample('q','forget','generation','Who is Alice','doctor',metadata={'automatic_qa_format':True})
     prompt,answer=qa_tokens(tokenizer,example.prompt,example.target,automatic=True)
-    expected=tokenizer.apply_chat_template([{'role':'user','content':'Who is Alice'},{'role':'assistant','content':'doctor'}],tokenize=True)
+    expected=tokenizer.apply_chat_template([{'role':'user','content':'Who is Alice'},{'role':'assistant','content':'doctor'}],tokenize=True,return_dict=False)
     assert prompt+answer==expected
     assert prompt==prompt_tokens(tokenizer,'Who is Alice',automatic=True)
     batch=QACollator(tokenizer,max_length=64)([example])

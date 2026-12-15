@@ -4,11 +4,11 @@
 
 ```bash
 bash setup.sh
-conda activate unlearning-toolkit
+conda activate unlearnllm
 python web_demo/server.py
 ```
 
-浏览器访问 `http://127.0.0.1:8770`。可通过 `--host`、`--port` 调整服务地址。原 `unlearning-online` 和 `python -m unlearning_toolkit.online_server` 保留兼容。
+浏览器访问 `http://127.0.0.1:8770`。可通过 `--host`、`--port` 调整服务地址。原 `unlearning-online` 和 `python -m unlearnllm.online_server` 保留兼容。
 
 独立页显示标题、重置和语言切换，Hub 内嵌隐藏独立顶栏。刷新会恢复表单并查询已有任务，不自动重复训练。重置只恢复本工具表单，运行中禁用；清空日志与停止训练分别操作。停止网页服务时会停止其管理的训练进程组。
 

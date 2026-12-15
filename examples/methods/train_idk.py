@@ -1,7 +1,7 @@
 """Run from the toolkit root: python examples/methods/train_idk.py"""
 from pathlib import Path
-from unlearning_toolkit import Unlearner
-from unlearning_toolkit.losses import IDKLossConfig, CELossConfig
+from unlearnllm import Unlearner
+from unlearnllm.losses import IDKLossConfig, CELossConfig
 
 
 def show_log(event):

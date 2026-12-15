@@ -8,7 +8,7 @@
 
 ```bash
 bash setup.sh
-conda activate unlearning-toolkit
+conda activate unlearnllm
 HF_ENDPOINT=https://hf-mirror.com python scripts/prepare_evaluation_resources.py
 ```
 
@@ -117,7 +117,7 @@ CUDA_VISIBLE_DEVICES=0 unlearn evaluate \
 ## Python 调用与结果
 
 ```python
-from unlearning_toolkit.evaluation import TofuEvaluator, MuseEvaluator
+from unlearnllm.evaluation import TofuEvaluator, MuseEvaluator
 
 evaluator = TofuEvaluator(config="configs/evaluation/tofu_full.yaml", forget_quality=True)
 report = evaluator.evaluate(

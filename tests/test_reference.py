@@ -8,8 +8,8 @@ pytest.importorskip("transformers")
 
 from transformers import LlamaConfig, LlamaForCausalLM  # noqa: E402
 
-from unlearning_toolkit.runtime.reference import ReferenceModel, ReferenceModelError  # noqa: E402
-from unlearning_toolkit.updates import LoraUpdate  # noqa: E402
+from unlearnllm.runtime.reference import ReferenceModel, ReferenceModelError  # noqa: E402
+from unlearnllm.updates import LoraUpdate  # noqa: E402
 
 
 def _tiny_model(seed: int = 0):

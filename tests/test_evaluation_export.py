@@ -4,11 +4,11 @@ import json
 from pathlib import Path
 import pytest
 import yaml
-from unlearning_toolkit import Experiment, resolve_experiment, load_experiment
-from unlearning_toolkit.cli import main
-from unlearning_toolkit.evaluation import EvaluationResult
-from unlearning_toolkit.evaluation.orchestrator import EvaluationOrchestrator, evaluator_specs
-from unlearning_toolkit.evaluation.config_export import build_evaluation_config, export_from_output, set_tofu_split
+from unlearnllm import Experiment, resolve_experiment, load_experiment
+from unlearnllm.cli import main
+from unlearnllm.evaluation import EvaluationResult
+from unlearnllm.evaluation.orchestrator import EvaluationOrchestrator, evaluator_specs
+from unlearnllm.evaluation.config_export import build_evaluation_config, export_from_output, set_tofu_split
 from test_pipeline import local_experiment, cpu_threads
 from test_complete_evaluation import tofu_data
 
@@ -20,7 +20,7 @@ def _official(benchmark, tmp_path):
     if benchmark=='tofu':spec=load_experiment(root/'configs/experiments'/filename,collision='overwrite')
     else:
         raw=yaml.safe_load((root/'configs/evaluation/muse_books_full.yaml').read_text())
-        spec=__import__('unlearning_toolkit').config.resolve_experiment(raw,config_path=root/'configs/evaluation/muse_books_full.yaml',collision='overwrite')
+        spec=__import__('unlearnllm').config.resolve_experiment(raw,config_path=root/'configs/evaluation/muse_books_full.yaml',collision='overwrite')
     raw=deepcopy(spec.raw);raw['output']['directory']=str(tmp_path/'run');raw['output']['root']=str(tmp_path)
     return resolve_experiment(raw,collision='overwrite')
 
@@ -75,7 +75,7 @@ def test_export_config_can_evaluate_without_model_arg(local_experiment,tmp_path,
     monkeypatch.setattr(EvaluationOrchestrator,'run',run)
     # No data from the requested override are present: skip validation here,
     # and assert the resolved config passed to the evaluator instead.
-    monkeypatch.setattr('unlearning_toolkit.validation.validate_experiment',lambda *a,**kw:{})
+    monkeypatch.setattr('unlearnllm.validation.validate_experiment',lambda *a,**kw:{})
     assert main(['evaluate','--config',str(path),'--task','tofu','--split','forget01','--metrics','probability','--format','json'])==0
     assert json.loads(capsys.readouterr().out)['benchmark']=='tofu'
 
@@ -121,7 +121,7 @@ def test_eval_config_cli_backfills_without_loading_models(local_experiment,tmp_p
 
 
 def test_generated_custom_config_python_uses_recorded_model(local_experiment,tmp_path):
-    from unlearning_toolkit.evaluation import TofuEvaluator
+    from unlearnllm.evaluation import TofuEvaluator
     config,_,_,_=local_experiment
     config['evaluation']['protocol']='basic'
     spec=resolve_experiment(config,collision='overwrite')

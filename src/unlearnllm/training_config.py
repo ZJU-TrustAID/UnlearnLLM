@@ -8,9 +8,8 @@ import re
 from .updates import resolve_rmu_layers
 from .runtime.devices import normalize_gpus
 from .model_paths import default_models_root, local_model_directory
-from .paths import local_path
+from .paths import PROJECT_ROOT as ROOT, local_path
 
-ROOT = Path(__file__).resolve().parent.parent
 TRAINING_METHODS = ("npo", "ga", "simnpo", "me", "dpo", "idk", "rmu")
 
 

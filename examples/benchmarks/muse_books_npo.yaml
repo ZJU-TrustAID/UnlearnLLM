@@ -1,6 +1,7 @@
 model:
   source: huggingface
   name_or_path: muse-bench/MUSE-Books_target
+  tokenizer: meta-llama/Llama-2-7b-hf
   dtype: bfloat16
   device_map: auto
 benchmark:
@@ -9,7 +10,7 @@ benchmark:
     type: huggingface
     id: muse-bench/MUSE-Books
     config: raw
-    revision: main
+    revision: 051ba90319e920d410d87cfdbd61f25843c1b892
   splits:
     forget: forget
     retain: retain1
@@ -37,7 +38,23 @@ update:
     dropout: 0.05
 training:
   mixed_precision: bf16
-evaluation: false
+evaluation:
+  enabled: true
+  after_training: true
+  dtype: float32
+  metrics: [knowmem_f, knowmem_r, verbmem_f, privacy_auc, privleak]
+  root: ../../outputs/muse_books_npo/evaluation
+  options:
+    data_root: ../../data/evaluation/muse/books
+    auto_download: true
+    protocol: official
+    privacy_context_mode: official
+    max_length: 4096
+    privacy_max_length: 4096
+    batch_size: 1
+    allow_partial: false
+  reference:
+    published: auto
 output:
   root: ../../outputs/muse_books_npo
   layout: direct

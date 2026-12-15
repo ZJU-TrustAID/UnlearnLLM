@@ -10,7 +10,7 @@ import subprocess
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-PACKAGE = ROOT / 'unlearning_toolkit'
+PACKAGE = ROOT / 'src' / 'unlearnllm'
 STATIC = PACKAGE / 'online_static'
 HAN = re.compile(r'[\u4e00-\u9fff]')
 

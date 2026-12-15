@@ -1,6 +1,6 @@
 """Runtime components that actually move tensors (optional PyTorch extras).
 
-Nothing here is imported eagerly by :mod:`unlearning_toolkit` beyond light
+Nothing here is imported eagerly by :mod:`unlearnllm` beyond light
 protocol/handle modules, so configuration-only environments stay usable.
 """
 

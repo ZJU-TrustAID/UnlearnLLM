@@ -1,7 +1,7 @@
 import json
 from pathlib import Path
 
-from unlearning_toolkit.evaluation import EvaluationLayout, EvaluationResult, safe_model_name
+from unlearnllm.evaluation import EvaluationLayout, EvaluationResult, safe_model_name
 
 
 def test_evaluation_layout_uses_benchmark_model_role(tmp_path):

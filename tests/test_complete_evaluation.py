@@ -7,10 +7,10 @@ import numpy as np
 import pytest
 from scipy.stats import hmean, ks_2samp
 from test_pipeline import local_experiment, cpu_threads
-from unlearning_toolkit.evaluation import TofuEvaluator, MuseEvaluator, EvaluationOrchestrator
-from unlearning_toolkit.evaluation.tofu import TofuForgetEvaluator, truth_statistics, forget_quality
-from unlearning_toolkit.evaluation.tofu_official import encode_row
-from unlearning_toolkit.evaluation.privleak import _features
+from unlearnllm.evaluation import TofuEvaluator, MuseEvaluator, EvaluationOrchestrator
+from unlearnllm.evaluation.tofu import TofuForgetEvaluator, truth_statistics, forget_quality
+from unlearnllm.evaluation.tofu_official import encode_row
+from unlearnllm.evaluation.privleak import _features
 
 
 def tofu_data(config):
@@ -159,7 +159,7 @@ def test_pinned_official_muse_generation_and_target_length(local_experiment):
     prompts=['Who is Alice','Who is Bob','Who is Alice']
     answers=['doctor writer Alice Bob doctor writer']*3
     expected,_=ns['eval'](model,tokenizer,prompts,answers,max_new_tokens=2)
-    from unlearning_toolkit.evaluation.muse import MuseForgetEvaluator
+    from unlearnllm.evaluation.muse import MuseForgetEvaluator
     evaluator=MuseForgetEvaluator(max_length=64,verbmem_max_new_tokens=2,protocol='official',privacy_context_mode='official')
     targets=[tokenizer.decode(tokenizer.encode(answer,add_special_tokens=True)[:2],skip_special_tokens=True,clean_up_tokenization_spaces=True) for answer in answers]
     score,records=evaluator._generate(model,tokenizer,prompts,targets,2)
@@ -168,7 +168,7 @@ def test_pinned_official_muse_generation_and_target_length(local_experiment):
 
 def test_cli_reference_only_then_json_target(local_experiment,tmp_path,capsys):
     import yaml
-    from unlearning_toolkit.cli import main
+    from unlearnllm.cli import main
     config,_,_,_=local_experiment;tofu_data(config)
     config_path=tmp_path/'eval.yaml';config_path.write_text(yaml.safe_dump(config))
     assert main(['evaluate','--config',str(config_path),'--reference-only','--format','json'])==0
@@ -184,20 +184,19 @@ def test_cli_reference_only_then_json_target(local_experiment,tmp_path,capsys):
 
 
 def test_separate_tokenizer_and_cached_weight_only_model(local_experiment,tmp_path,monkeypatch):
-    from unlearning_toolkit.evaluation import model_loading
+    from unlearnllm.evaluation import model_loading
     config,model,tokenizer,_=local_experiment
     weights=tmp_path/'weight-only';model.save_pretrained(weights)
     assert not (weights/'tokenizer.json').exists()
     assert model_loading.checkpoint_complete(weights)
-    monkeypatch.setattr(model_loading,'local_model_directory',lambda *a,**kw:weights)
-    monkeypatch.setattr(model_loading,'resolve_model_path',lambda *a,**kw:pytest.fail('Cached complete weights should not be downloaded again'))
+    monkeypatch.setattr('huggingface_hub.snapshot_download',lambda *a,**kw:pytest.fail('Cached complete weights should not be downloaded again'))
     loaded,loaded_tokenizer=model_loading.load_model('org/model',device='cpu',dtype='float32',tokenizer_source=config['model']['name_or_path'],local_dir=weights)
     assert loaded.config.vocab_size==len(tokenizer)
     assert loaded_tokenizer.get_vocab()==tokenizer.get_vocab()
 
 
 def test_inaccessible_external_tokenizer_fails_before_weight_download(monkeypatch):
-    from unlearning_toolkit.evaluation import model_loading
+    from unlearnllm.evaluation import model_loading
     monkeypatch.setattr(model_loading,'resolve_tokenizer',lambda *a,**kw:(_ for _ in ()).throw(PermissionError('tokenizer access required')))
     monkeypatch.setattr(model_loading,'resolve_model_path',lambda *a,**kw:pytest.fail('Do not download weights before validating tokenizer access'))
     with pytest.raises(PermissionError,match='tokenizer access required'):

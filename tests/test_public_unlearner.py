@@ -7,10 +7,10 @@ from pathlib import Path
 import pytest
 import yaml
 
-from unlearning_toolkit import Unlearner, resolve_experiment
-from unlearning_toolkit.losses import (GALossConfig,NPOLossConfig,SimNPOLossConfig,MELossConfig,
+from unlearnllm import Unlearner, resolve_experiment
+from unlearnllm.losses import (GALossConfig,NPOLossConfig,SimNPOLossConfig,MELossConfig,
     DPOLossConfig,IDKLossConfig,RMULossConfig,CELossConfig,KLLossConfig)
-from unlearning_toolkit.training_config import build_training_config
+from unlearnllm.training_config import build_training_config
 
 
 def base():
@@ -91,7 +91,7 @@ def test_web_rmu_and_none_and_hf_directory_rules():
 
 
 def test_training_cli_rejects_hyperparameter_overrides():
-    result=subprocess.run([sys.executable,'-m','unlearning_toolkit.cli','train','--config','not-read.yaml','--learning-rate','1e-5'],capture_output=True,text=True)
+    result=subprocess.run([sys.executable,'-m','unlearnllm.cli','train','--config','not-read.yaml','--learning-rate','1e-5'],capture_output=True,text=True)
     assert result.returncode==2 and 'unrecognized arguments' in result.stderr
 
 
@@ -109,7 +109,7 @@ def test_explicit_rmu_object_weight_overrides_yaml_weight():
 
 
 def test_non_web_evaluation_defaults_to_hf_cache(monkeypatch,tmp_path):
-    from unlearning_toolkit.evaluation import model_loading
+    from unlearnllm.evaluation import model_loading
     import transformers
     calls=[]
     class Model:
