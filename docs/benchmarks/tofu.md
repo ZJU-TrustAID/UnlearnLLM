@@ -104,9 +104,11 @@ def show_log(event):
     print(event["line"], flush=True)
 
 
-with Unlearner(config="examples/benchmarks/tofu_npo.yaml") as unlearner:
-    result = unlearner.train(on_event=show_log)
-    print(result.model_path)
+unlearner = Unlearner(config="examples/benchmarks/tofu_npo.yaml")
+
+result = unlearner.train(on_event=show_log)
+print(result.model_path)
+unlearner.close()
 ```
 
 如需直接改算法参数，使用[方法指南](../methods/npo.md)里的 loss 对象。CLI 与 Python 的输出目录需要区分，避免覆盖同一次实验。

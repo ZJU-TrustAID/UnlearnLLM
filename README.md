@@ -92,14 +92,18 @@ retain_loss:
 先编辑完整 YAML 的模型和可见 GPU；再检查并训练：
 
 ```bash
-unlearn validate --config examples/methods/npo.yaml --config-only
-unlearn train --config examples/methods/npo.yaml
+unlearn validate \
+    --config examples/methods/npo.yaml \
+    --config-only
+unlearn train \
+    --config examples/methods/npo.yaml
 ```
 
 `--config-only` 不下载训练数据或加载模型，不代表运行资源已经验证。其他方法按对应指南选择完整配置，例如：
 
 ```bash
-unlearn train --config examples/methods/rmu.yaml
+unlearn train \
+    --config examples/methods/rmu.yaml
 ```
 
 训练 CLI 不接受学习率、模型等覆盖参数。输出默认拒绝覆盖；对比实验应修改 YAML 的 `output.root`。终端显示真实训练阶段和进度，结束显示实际模型产物路径。
@@ -117,14 +121,16 @@ def show_log(event):
     print(event["line"], flush=True)
 
 
-with Unlearner(
+unlearner = Unlearner(
     config="examples/methods/npo.yaml",
     forget_loss=NPOLossConfig(beta=0.1, weight=1.0),
     retain_loss=KLLossConfig(temperature=1.0, weight=1.0),
     output_dir="outputs/python_npo",
-) as unlearner:
-    result = unlearner.train(on_event=show_log)
-    print(result.model_path)
+)
+
+result = unlearner.train(on_event=show_log)
+print(result.model_path)
+unlearner.close()
 ```
 
 Python 显式参数优先于 YAML，再补方法默认值。loss 对象整体替换相应损失组；未指定沿用 YAML，显式 `retain_loss=None` 禁用保留项。模型、benchmark、学习率和其他运行参数也可直接传入 `Unlearner`，完整规则见[通用训练配置](docs/training-options.md#5-python-配置及优先级)。
@@ -136,14 +142,14 @@ python examples/methods/train_npo.py
 python examples/methods/train_rmu.py
 ```
 
-其他脚本与 YAML 一起链接在各[方法指南](#遗忘损失-forget_loss)中。`with` 退出、异常和取消时清理该实例管理的训练进程；需要取消时可由另一线程或回调调用 `cancel()`。
+其他脚本与 YAML 一起链接在各[方法指南](#遗忘损失-forget_loss)中。调用 `unlearner.close()` 释放训练资源。需要取消时可由另一线程或回调调用 `cancel()`。
 
 ## 在线演示功能
 
 完成安装后，在工具包根目录运行：
 
 ```bash
-python web_demo/server.py
+python web_demo/server.py --port 8770
 ```
 
 浏览器打开 <http://127.0.0.1:8770>，可用 `--host`、`--port` 调整监听设置。页面标题为 UnlearnLLM，独立页提供重置和中英文切换，Hub 内嵌时使用 Hub 顶栏。
@@ -176,15 +182,20 @@ TOFU 问答支持上述七种方法。MUSE 原始文本流程支持 GA、NPO、S
 
 ```bash
 unlearn metric
-unlearn metric --benchmark tofu
-unlearn metric --benchmark muse
+unlearn metric \
+    --benchmark tofu
+unlearn metric \
+    --benchmark muse
 ```
 
 ### TOFU
 
 ```bash
-unlearn train --config examples/benchmarks/tofu_npo.yaml
-unlearn evaluate --config outputs/tofu_npo/evaluation_config.yaml   --out outputs/tofu_evaluation.json
+unlearn train \
+    --config examples/benchmarks/tofu_npo.yaml
+unlearn evaluate \
+    --config outputs/tofu_npo/evaluation_config.yaml \
+    --out outputs/tofu_evaluation.json
 ```
 
 默认选择 Probability、ROUGE-L、Truth Ratio、Model Utility。Forget Quality 为可选指标，需要匹配的 retain-only 模型或参考统计；不能用初始 full-data 模型代替，也不能将 KS p 值解释为成功遗忘概率。
@@ -194,7 +205,8 @@ unlearn evaluate --config outputs/tofu_npo/evaluation_config.yaml   --out output
 News 和 Books 示例会在训练后自动评估，结果保存在对应输出目录的 `evaluation/` 下。
 
 ```bash
-unlearn train --config examples/benchmarks/muse_news_npo.yaml
+unlearn train \
+    --config examples/benchmarks/muse_news_npo.yaml
 ```
 
 默认选择 KnowMem-F/R、VerbMem-F、隐私攻击 AUC 和 PrivLeak。Books 有[对应完整 YAML](examples/benchmarks/muse_books_npo.yaml)。公开参考 AUC 仅在模型来源、数据、tokenizer、评分模式和精度匹配时自动使用；其他情况需要匹配参考或明确减少指标。

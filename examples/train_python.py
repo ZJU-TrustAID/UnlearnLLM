@@ -8,7 +8,7 @@ def show_log(event):
 
 
 def main():
-    with Unlearner(
+    unlearner = Unlearner(
         model='locuslab/tofu_ft_llama2-7b',
         benchmark={'name':'tofu','splits':{'forget':'forget05','retain':'retain95'},
                    'options':{'prompt_template':'auto'}},
@@ -16,11 +16,15 @@ def main():
         retain_loss=CELossConfig(weight=1),
         learning_rate=2e-5,
         dtype='bfloat16',
-        gpus=[],  # Inherit CUDA_VISIBLE_DEVICES; set a list to bind physical GPUs.
+        gpus=[],
         output_dir='outputs/python_npo',
-    ) as unlearner:
+    )
+
+    try:
         result=unlearner.train(on_event=show_log)
         print(result)
+    finally:
+        unlearner.close()
 
 
 if __name__=='__main__':

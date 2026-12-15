@@ -9,15 +9,17 @@ def show_log(event):
 
 
 def main():
-    # Common model/data/training settings come from the adjacent YAML.
-    # Edit these loss objects to override the entire corresponding YAML group.
-    with Unlearner(
+    unlearner = Unlearner(
         config=Path(__file__).with_name('rmu.yaml'),
         forget_loss=RMULossConfig(layers=[5, 6, 7], steering_coeff=1.0, weight=1.0, retain_weight=1.0),
         output_dir='outputs/python_rmu',
-    ) as unlearner:
+    )
+
+    try:
         result = unlearner.train(on_event=show_log)
         print(result)
+    finally:
+        unlearner.close()
 
 
 if __name__ == '__main__':

@@ -65,7 +65,7 @@ def show_log(event):
     print(event["line"], flush=True)
 
 
-with Unlearner(
+unlearner = Unlearner(
     model="/path/to/model",
     benchmark={
         "name": "tofu",
@@ -77,9 +77,11 @@ with Unlearner(
     retain_loss=CELossConfig(weight=1.0),
     gpus=[4, 5],
     output_dir="outputs/python_npo",
-) as unlearner:
-    result = unlearner.train(on_event=show_log)
-    print(result.model_path)
+)
+
+result = unlearner.train(on_event=show_log)
+print(result.model_path)
+unlearner.close()
 ```
 
 也可以一键读取配置并覆盖指定参数：
@@ -121,7 +123,7 @@ RMU 不使用 retain 时无需为其固定 MSE 构建参考；NPO/DPO 即使 ret
 
 ### 执行、取消与结果
 
-高层 train 使用独立 worker，同一个 Unlearner 实例同时只执行一个任务。`on_event` 接收实际日志；可在回调或其他线程调用 `cancel()`，或者 Ctrl+C 中断。异常和取消均清理受管进程组；with 退出/close 也停止当前任务。
+高层 train 使用独立 worker，同一个 Unlearner 实例同时只执行一个任务。`on_event` 接收实际日志；可在回调或其他线程调用 `cancel()`，或者 Ctrl+C 中断。异常和取消均清理受管进程组；调用 `unlearner.close()` 也会停止当前任务。
 
 返回 `TrainingResult` 只提供状态与产物/配置/日志路径，打印是简洁结束摘要。完整日志位于返回的 `log_path`，临时任务目录不会在失败后立即删除，便于诊断。原有 `Experiment` 和自定义引擎继续支持。
 
@@ -141,7 +143,7 @@ from_output 读取产物旁的 training_config.yaml 自动识别 benchmark、划
 ## 4. 独立在线演示
 
 ```bash
-python web_demo/server.py
+python web_demo/server.py --port 8770
 ```
 
 访问 `http://127.0.0.1:8770`，无需启动 Hub。支持 `--host`、`--port`；原模块和命令入口保留。

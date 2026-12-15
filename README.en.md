@@ -90,14 +90,18 @@ retain_loss:
 Edit the full YAML for your model and physical GPUs, then run:
 
 ```bash
-unlearn validate --config examples/methods/npo.yaml --config-only
-unlearn train --config examples/methods/npo.yaml
+unlearn validate \
+    --config examples/methods/npo.yaml \
+    --config-only
+unlearn train \
+    --config examples/methods/npo.yaml
 ```
 
 The configuration-only check does not download training data or load models, and does not establish resource availability. Other method guides link their complete examples:
 
 ```bash
-unlearn train --config examples/methods/rmu.yaml
+unlearn train \
+    --config examples/methods/rmu.yaml
 ```
 
 Training CLI options do not override learning rate or model settings. Existing output directories are rejected by default; change `output.root` for comparison runs. The terminal displays actual stages, progress, and the model artifact path.
@@ -115,14 +119,16 @@ def show_log(event):
     print(event["line"], flush=True)
 
 
-with Unlearner(
+unlearner = Unlearner(
     config="examples/methods/npo.yaml",
     forget_loss=NPOLossConfig(beta=0.1, weight=1.0),
     retain_loss=KLLossConfig(temperature=1.0, weight=1.0),
     output_dir="outputs/python_npo",
-) as unlearner:
-    result = unlearner.train(on_event=show_log)
-    print(result.model_path)
+)
+
+result = unlearner.train(on_event=show_log)
+print(result.model_path)
+unlearner.close()
 ```
 
 Explicit Python arguments override YAML, followed by method defaults. A loss object replaces its entire loss group. Omitted retain settings inherit YAML; explicit `retain_loss=None` disables the term. Model, benchmark, learning rate, and runtime settings can also be supplied directly. See [common training options](docs/training-options.md#5-python-配置及优先级).
@@ -134,12 +140,12 @@ python examples/methods/train_npo.py
 python examples/methods/train_rmu.py
 ```
 
-All seven scripts are linked from their method guides. Context exit, exceptions, and cancellation clean up owned training processes. `cancel()` may be called from another thread or a callback.
+All seven scripts are linked from their method guides. Call `unlearner.close()` to release training resources. `cancel()` may be called from another thread or a callback.
 
 ## Interactive Workbench
 
 ```bash
-python web_demo/server.py
+python web_demo/server.py --port 8770
 ```
 
 Open <http://127.0.0.1:8770>. `--host` and `--port` select the listening address and port. The standalone UnlearnLLM header provides reset and Chinese/English switching; an embedded page uses Hub controls.
@@ -172,16 +178,20 @@ First inspect available metrics, defaults, and reference requirements without lo
 
 ```bash
 unlearn metric
-unlearn metric --benchmark tofu
-unlearn metric --benchmark muse
+unlearn metric \
+    --benchmark tofu
+unlearn metric \
+    --benchmark muse
 ```
 
 ### TOFU
 
 ```bash
-unlearn train --config examples/benchmarks/tofu_npo.yaml
-unlearn evaluate --config outputs/tofu_npo/evaluation_config.yaml \
-  --out outputs/tofu_evaluation.json
+unlearn train \
+    --config examples/benchmarks/tofu_npo.yaml
+unlearn evaluate \
+    --config outputs/tofu_npo/evaluation_config.yaml \
+    --out outputs/tofu_evaluation.json
 ```
 
 Default metrics are Probability, ROUGE-L, Truth Ratio, and Model Utility. Optional Forget Quality requires a matching retain-only model or reference statistics. The original full-data model is not an appropriate substitute, and a KS p-value is not a probability of successful forgetting.
@@ -191,7 +201,8 @@ Default metrics are Probability, ROUGE-L, Truth Ratio, and Model Utility. Option
 The News and Books examples run evaluation after training and save results in the run’s `evaluation/` directory.
 
 ```bash
-unlearn train --config examples/benchmarks/muse_news_npo.yaml
+unlearn train \
+    --config examples/benchmarks/muse_news_npo.yaml
 ```
 
 Defaults include KnowMem-F/R, VerbMem-F, attack AUC, and PrivLeak. A [Books configuration](examples/benchmarks/muse_books_npo.yaml) is also provided. Published reference AUCs are used automatically only when model lineage, data, tokenizer, scoring mode, and precision match. Otherwise supply a matched reference or explicitly reduce the metric selection.

@@ -109,15 +109,17 @@ def show_log(event):
     print(event["line"], flush=True)
 
 
-with Unlearner(
+unlearner = Unlearner(
     config="examples/methods/npo.yaml",
     learning_rate=1e-5,
     forget_loss=NPOLossConfig(beta=0.1, weight=1.0),
     retain_loss=KLLossConfig(temperature=1.0, weight=2.0),
     output_dir="outputs/python_npo_override",
-) as unlearner:
-    result = unlearner.train(on_event=show_log)
-    print(result.model_path)
+)
+
+result = unlearner.train(on_event=show_log)
+print(result.model_path)
+unlearner.close()
 ```
 
 显式 Python 参数 > YAML > 方法默认值。loss 对象整体替换对应组；对象未填写的字段采用对象默认值。省略 `retain_loss` 会继承，显式 `None` 会关闭。0、False 等显式值不因真假判断被忽略。顶层 `retain_weight` 是最终保留权重覆盖，不与嵌套值相乘。
@@ -156,7 +158,7 @@ unlearn eval-config --from-output outputs/my_experiment
 ## 7. 训练工作台
 
 ```bash
-python web_demo/server.py
+python web_demo/server.py --port 8770
 ```
 
 访问 `http://127.0.0.1:8770`，可使用 `--host`、`--port`。网页配置模型、数据、方法和训练参数，只在点击开始后执行真实训练；没有预设训练回放。运行中可停止，刷新只恢复表单并查询任务，不重新提交训练。

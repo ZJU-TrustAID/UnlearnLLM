@@ -59,9 +59,11 @@ from unlearnllm import Unlearner
 def show_log(event):
     print(event["line"], flush=True)
 
-with Unlearner(config="examples/local/tofu_npo.yaml") as unlearner:
-    result = unlearner.train(on_event=show_log)
-    print(result)
+unlearner = Unlearner(config="examples/local/tofu_npo.yaml")
+
+result = unlearner.train(on_event=show_log)
+print(result)
+unlearner.close()
 ```
 
 直接传入 `output_dir="./outputs/another_run"` 时，这个覆盖值相对于创建实例时的工作目录；学习率等数值参数的覆盖规则保持为“显式参数 > YAML > 默认值”。

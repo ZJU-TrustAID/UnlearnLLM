@@ -35,4 +35,4 @@
 验证没有下载训练数据或加载大型模型，也没有执行新 YAML 的真实遗忘训练。方法调参值是教学对照点，不是实测最优超参数；文档不预填 benchmark 数值或声称完成所有官方模型的全量复现。
 
 
-演示风格更新：当前训练示例采用 `with` 和普通 `show_log` 函数，不使用 try/finally 或 lambda。指标查询已置于 README 评估示例之前，`unlearn metric` 的 TOFU/MUSE 查询实际执行通过。文档示例重新验证通过。
+训练示例直接实例化 `Unlearner` 并使用具名日志函数 `show_log`。指标查询已置于 README 评估示例之前，`unlearn metric` 的 TOFU/MUSE 查询实际执行通过。文档示例重新验证通过。

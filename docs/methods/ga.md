@@ -108,16 +108,16 @@ def show_log(event):
 
 
 def main():
-    # Common model/data/training settings come from the adjacent YAML.
-    # Edit these loss objects to override the entire corresponding YAML group.
-    with Unlearner(
+    unlearner = Unlearner(
         config=Path(__file__).with_name('ga.yaml'),
         forget_loss=GALossConfig(weight=1.0),
         retain_loss=CELossConfig(weight=1.0),
         output_dir='outputs/python_ga',
-    ) as unlearner:
-        result = unlearner.train(on_event=show_log)
-        print(result)
+    )
+
+    result = unlearner.train(on_event=show_log)
+    print(result)
+    unlearner.close()
 
 
 if __name__ == '__main__':

@@ -5,7 +5,7 @@
 ```bash
 bash setup.sh
 conda activate unlearnllm
-python web_demo/server.py
+python web_demo/server.py --port 8770
 ```
 
 浏览器访问 `http://127.0.0.1:8770`。可通过 `--host`、`--port` 调整服务地址。原 `unlearning-online` 和 `python -m unlearnllm.online_server` 保留兼容。

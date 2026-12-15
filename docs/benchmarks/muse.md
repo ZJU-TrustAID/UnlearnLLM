@@ -141,9 +141,11 @@ def show_log(event):
     print(event["line"], flush=True)
 
 
-with Unlearner(config="examples/benchmarks/muse_news_npo.yaml") as unlearner:
-    result = unlearner.train(on_event=show_log)
-    print(result.model_path)
+unlearner = Unlearner(config="examples/benchmarks/muse_news_npo.yaml")
+
+result = unlearner.train(on_event=show_log)
+print(result.model_path)
+unlearner.close()
 ```
 
 Python 可用 loss 对象覆盖算法参数，规则见[通用配置](../training-options.md)。前端选择 MUSE、News/Books、对应目标模型、forget 和保留划分，支持 HF raw 或本地原始数据目录。网页只训练，结束后按实际输出目录进行独立评估。
