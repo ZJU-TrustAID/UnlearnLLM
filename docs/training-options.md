@@ -112,10 +112,16 @@ def show_log(event):
 
 config = Config(
     yaml_path="examples/methods/npo.yaml",
-    forget_loss={"beta": 0.2},
-    retain_loss={"weight": 0.5},
-    learning_rate=1e-5,
-    epochs=3,
+    forget_loss={
+        "beta": 0.2,
+    },
+    retain_loss={
+        "weight": 0.5,
+    },
+    training={
+        "learning_rate": 1e-5,
+        "epochs": 3,
+    },
     gpus=[0],
     output_dir="outputs/python_npo",
 )
@@ -125,6 +131,8 @@ result = unlearner.train(on_event=show_log)
 print(result.model_path)
 unlearner.close()
 ```
+
+示例通过 `training` 覆盖 YAML 中的学习率和训练轮数，并保留 `mixed_precision`。同一参数只需写在一处。
 
 显式 Python 参数 > YAML > 方法默认值。直接传给 `Unlearner` 的 loss 对象整体替换对应组；对象未填写的字段采用对象默认值。省略 `retain_loss` 会继承，显式 `None` 会关闭。0、False 等显式值不因真假判断被忽略。顶层 `retain_weight` 是最终保留权重覆盖，不与嵌套值相乘。
 

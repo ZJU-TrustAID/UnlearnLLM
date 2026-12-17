@@ -58,6 +58,48 @@ output_dir: outputs/npo_example
 
 ### 从 YAML 加载并逐项覆盖
 
+以下七个示例可以独立运行。请选择一种方法，并根据实际设备调整 GPU 编号。使用 `gpus=[]` 可继承当前可见设备。
+
+[GA](#ga) · [NPO](#npo) · [SimNPO](#simnpo) · [ME](#me) · [DPO](#dpo) · [IDK](#idk) · [RMU](#rmu)
+
+#### GA
+
+调整遗忘项的权重，保留集继续使用交叉熵（CE）。
+
+```python
+from unlearnllm import Config, Unlearner
+
+
+def show_log(event):
+    print(event["line"], flush=True)
+
+
+config = Config(
+    yaml_path="examples/methods/ga.yaml",
+    forget_loss={
+        "weight": 0.8,
+    },
+    retain_loss={
+        "weight": 0.5,
+    },
+    training={
+        "learning_rate": 1e-5,
+        "epochs": 3,
+    },
+    gpus=[0],
+    output_dir="outputs/python_ga",
+)
+
+unlearner = Unlearner(config=config)
+result = unlearner.train(on_event=show_log)
+print(result.model_path)
+unlearner.close()
+```
+
+#### NPO
+
+覆盖 NPO 的 `beta` 和 KL 的保留权重，KL 温度沿用 YAML。
+
 ```python
 from unlearnllm import Config, Unlearner
 
@@ -68,12 +110,188 @@ def show_log(event):
 
 config = Config(
     yaml_path="examples/methods/npo.yaml",
-    forget_loss={"beta": 0.2},
-    retain_loss={"weight": 0.5},
-    learning_rate=1e-5,
-    epochs=3,
+    forget_loss={
+        "beta": 0.2,
+    },
+    retain_loss={
+        "weight": 0.5,
+    },
+    training={
+        "learning_rate": 1e-5,
+        "epochs": 3,
+    },
     gpus=[0],
     output_dir="outputs/python_npo",
+)
+
+unlearner = Unlearner(config=config)
+result = unlearner.train(on_event=show_log)
+print(result.model_path)
+unlearner.close()
+```
+
+#### SimNPO
+
+用 `beta` 和 `gamma` 调整长度归一化目标的缩放和偏移。
+
+```python
+from unlearnllm import Config, Unlearner
+
+
+def show_log(event):
+    print(event["line"], flush=True)
+
+
+config = Config(
+    yaml_path="examples/methods/simnpo.yaml",
+    forget_loss={
+        "beta": 0.2,
+        "gamma": 0.1,
+    },
+    retain_loss={
+        "weight": 0.5,
+    },
+    training={
+        "learning_rate": 1e-5,
+        "epochs": 3,
+    },
+    gpus=[0],
+    output_dir="outputs/python_simnpo",
+)
+
+unlearner = Unlearner(config=config)
+result = unlearner.train(on_event=show_log)
+print(result.model_path)
+unlearner.close()
+```
+
+#### ME
+
+用 `weight` 调整遗忘位置上分布均匀化损失的权重。
+
+```python
+from unlearnllm import Config, Unlearner
+
+
+def show_log(event):
+    print(event["line"], flush=True)
+
+
+config = Config(
+    yaml_path="examples/methods/me.yaml",
+    forget_loss={
+        "weight": 0.8,
+    },
+    retain_loss={
+        "weight": 0.5,
+    },
+    training={
+        "learning_rate": 1e-5,
+        "epochs": 3,
+    },
+    gpus=[0],
+    output_dir="outputs/python_me",
+)
+
+unlearner = Unlearner(config=config)
+result = unlearner.train(on_event=show_log)
+print(result.model_path)
+unlearner.close()
+```
+
+#### DPO
+
+调整 `beta`，偏好回答文件仍由 YAML 中的 `chosen_path` 指定。
+
+```python
+from unlearnllm import Config, Unlearner
+
+
+def show_log(event):
+    print(event["line"], flush=True)
+
+
+config = Config(
+    yaml_path="examples/methods/dpo.yaml",
+    forget_loss={
+        "beta": 0.2,
+    },
+    retain_loss={
+        "weight": 0.5,
+    },
+    training={
+        "learning_rate": 1e-5,
+        "epochs": 3,
+    },
+    gpus=[0],
+    output_dir="outputs/python_dpo",
+)
+
+unlearner = Unlearner(config=config)
+result = unlearner.train(on_event=show_log)
+print(result.model_path)
+unlearner.close()
+```
+
+#### IDK
+
+调整拒答监督的权重，拒答文件沿用 YAML 中的 `refusal_path`。
+
+```python
+from unlearnllm import Config, Unlearner
+
+
+def show_log(event):
+    print(event["line"], flush=True)
+
+
+config = Config(
+    yaml_path="examples/methods/idk.yaml",
+    forget_loss={
+        "weight": 0.8,
+    },
+    retain_loss={
+        "weight": 0.5,
+    },
+    training={
+        "learning_rate": 1e-5,
+        "epochs": 3,
+    },
+    gpus=[0],
+    output_dir="outputs/python_idk",
+)
+
+unlearner = Unlearner(config=config)
+result = unlearner.train(on_event=show_log)
+print(result.model_path)
+unlearner.close()
+```
+
+#### RMU
+
+RMU 使用表征 MSE 作为保留目标。通过 `forget_loss` 中的 `retain_weight` 调整权重，省略独立的 `retain_loss`。
+
+```python
+from unlearnllm import Config, Unlearner
+
+
+def show_log(event):
+    print(event["line"], flush=True)
+
+
+config = Config(
+    yaml_path="examples/methods/rmu.yaml",
+    forget_loss={
+        "layers": [5, 6, 7],
+        "steering_coeff": 1.5,
+        "retain_weight": 0.5,
+    },
+    training={
+        "learning_rate": 1e-5,
+        "epochs": 3,
+    },
+    gpus=[0],
+    output_dir="outputs/python_rmu",
 )
 
 unlearner = Unlearner(config=config)

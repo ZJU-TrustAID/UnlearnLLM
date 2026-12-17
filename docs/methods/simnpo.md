@@ -116,7 +116,17 @@ def show_log(event):
 def main():
     config = Config(
         yaml_path=Path(__file__).with_name("simnpo.yaml"),
-        forget_loss={"gamma": 0.0},
+        forget_loss={
+            "beta": 0.1,
+            "gamma": 0.0,
+        },
+        retain_loss={
+            "weight": 1.0,
+        },
+        training={
+            "learning_rate": 2e-5,
+            "epochs": 1,
+        },
         output_dir="outputs/python_simnpo",
     )
     unlearner = Unlearner(config=config)

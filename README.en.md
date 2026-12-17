@@ -110,6 +110,48 @@ Training CLI options do not override learning rate or model settings. Existing o
 
 Use `Config(yaml_path="examples/methods/npo.yaml")` to load the YAML unchanged. Pass only the fields you want to override in the same call.
 
+Each example runs independently. Choose a method and adjust the GPU index for your machine. Set `gpus=[]` to inherit the visible devices.
+
+[GA](#ga) · [NPO](#npo) · [SimNPO](#simnpo) · [ME](#me) · [DPO](#dpo) · [IDK](#idk) · [RMU](#rmu)
+
+#### GA
+
+Adjust the forget weight while retaining cross-entropy (CE) on the retain set.
+
+```python
+from unlearnllm import Config, Unlearner
+
+
+def show_log(event):
+    print(event["line"], flush=True)
+
+
+config = Config(
+    yaml_path="examples/methods/ga.yaml",
+    forget_loss={
+        "weight": 0.8,
+    },
+    retain_loss={
+        "weight": 0.5,
+    },
+    training={
+        "learning_rate": 1e-5,
+        "epochs": 3,
+    },
+    gpus=[0],
+    output_dir="outputs/python_ga",
+)
+
+unlearner = Unlearner(config=config)
+result = unlearner.train(on_event=show_log)
+print(result.model_path)
+unlearner.close()
+```
+
+#### NPO
+
+Override NPO’s `beta` and the KL retain weight. The KL temperature comes from the YAML.
+
 ```python
 from unlearnllm import Config, Unlearner
 
@@ -120,10 +162,16 @@ def show_log(event):
 
 config = Config(
     yaml_path="examples/methods/npo.yaml",
-    forget_loss={"beta": 0.2},
-    retain_loss={"weight": 0.5},
-    learning_rate=1e-5,
-    epochs=3,
+    forget_loss={
+        "beta": 0.2,
+    },
+    retain_loss={
+        "weight": 0.5,
+    },
+    training={
+        "learning_rate": 1e-5,
+        "epochs": 3,
+    },
     gpus=[0],
     output_dir="outputs/python_npo",
 )
@@ -134,7 +182,179 @@ print(result.model_path)
 unlearner.close()
 ```
 
-The YAML still selects NPO and KL. These overrides change beta and the retain weight while keeping the original KL temperature. Use `retain_loss=None` to disable retention. See [configuration precedence](docs/training-options.md#5-python-配置及优先级).
+#### SimNPO
+
+Use `beta` and `gamma` to scale and shift the length-normalized objective.
+
+```python
+from unlearnllm import Config, Unlearner
+
+
+def show_log(event):
+    print(event["line"], flush=True)
+
+
+config = Config(
+    yaml_path="examples/methods/simnpo.yaml",
+    forget_loss={
+        "beta": 0.2,
+        "gamma": 0.1,
+    },
+    retain_loss={
+        "weight": 0.5,
+    },
+    training={
+        "learning_rate": 1e-5,
+        "epochs": 3,
+    },
+    gpus=[0],
+    output_dir="outputs/python_simnpo",
+)
+
+unlearner = Unlearner(config=config)
+result = unlearner.train(on_event=show_log)
+print(result.model_path)
+unlearner.close()
+```
+
+#### ME
+
+Use `weight` to adjust the loss that pushes predictions toward a uniform distribution at forget positions.
+
+```python
+from unlearnllm import Config, Unlearner
+
+
+def show_log(event):
+    print(event["line"], flush=True)
+
+
+config = Config(
+    yaml_path="examples/methods/me.yaml",
+    forget_loss={
+        "weight": 0.8,
+    },
+    retain_loss={
+        "weight": 0.5,
+    },
+    training={
+        "learning_rate": 1e-5,
+        "epochs": 3,
+    },
+    gpus=[0],
+    output_dir="outputs/python_me",
+)
+
+unlearner = Unlearner(config=config)
+result = unlearner.train(on_event=show_log)
+print(result.model_path)
+unlearner.close()
+```
+
+#### DPO
+
+Adjust `beta` and keep the preferred answers from the YAML’s `chosen_path`.
+
+```python
+from unlearnllm import Config, Unlearner
+
+
+def show_log(event):
+    print(event["line"], flush=True)
+
+
+config = Config(
+    yaml_path="examples/methods/dpo.yaml",
+    forget_loss={
+        "beta": 0.2,
+    },
+    retain_loss={
+        "weight": 0.5,
+    },
+    training={
+        "learning_rate": 1e-5,
+        "epochs": 3,
+    },
+    gpus=[0],
+    output_dir="outputs/python_dpo",
+)
+
+unlearner = Unlearner(config=config)
+result = unlearner.train(on_event=show_log)
+print(result.model_path)
+unlearner.close()
+```
+
+#### IDK
+
+Adjust the refusal loss weight and keep the refusal file specified by `refusal_path` in the YAML.
+
+```python
+from unlearnllm import Config, Unlearner
+
+
+def show_log(event):
+    print(event["line"], flush=True)
+
+
+config = Config(
+    yaml_path="examples/methods/idk.yaml",
+    forget_loss={
+        "weight": 0.8,
+    },
+    retain_loss={
+        "weight": 0.5,
+    },
+    training={
+        "learning_rate": 1e-5,
+        "epochs": 3,
+    },
+    gpus=[0],
+    output_dir="outputs/python_idk",
+)
+
+unlearner = Unlearner(config=config)
+result = unlearner.train(on_event=show_log)
+print(result.model_path)
+unlearner.close()
+```
+
+#### RMU
+
+RMU uses representation MSE for retention. Set `retain_weight` inside `forget_loss` and omit the separate `retain_loss` argument.
+
+```python
+from unlearnllm import Config, Unlearner
+
+
+def show_log(event):
+    print(event["line"], flush=True)
+
+
+config = Config(
+    yaml_path="examples/methods/rmu.yaml",
+    forget_loss={
+        "layers": [5, 6, 7],
+        "steering_coeff": 1.5,
+        "retain_weight": 0.5,
+    },
+    training={
+        "learning_rate": 1e-5,
+        "epochs": 3,
+    },
+    gpus=[0],
+    output_dir="outputs/python_rmu",
+)
+
+unlearner = Unlearner(config=config)
+result = unlearner.train(on_event=show_log)
+print(result.model_path)
+unlearner.close()
+```
+
+#### Standalone scripts
+
+See [configuration precedence](docs/training-options.md#5-python-配置及优先级) for how Python overrides interact with YAML defaults.
 
 Each method has an argument-free script. Edit the code and run it directly:
 

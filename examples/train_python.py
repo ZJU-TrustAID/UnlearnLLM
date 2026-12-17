@@ -10,7 +10,9 @@ def show_log(event):
 def main():
     config = Config(
         yaml_path=Path(__file__).with_name("train_npo.yaml"),
-        forget_loss={"beta": 0.2},
+        forget_loss={
+            "beta": 0.2,
+        },
         output_dir="outputs/python_npo",
     )
     unlearner = Unlearner(config=config)

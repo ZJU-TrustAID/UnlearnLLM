@@ -117,7 +117,15 @@ def show_log(event):
 def main():
     config = Config(
         yaml_path=Path(__file__).with_name("rmu.yaml"),
-        forget_loss={"steering_coeff": 1.0},
+        forget_loss={
+            "layers": [5, 6, 7],
+            "steering_coeff": 1.0,
+            "retain_weight": 1.0,
+        },
+        training={
+            "learning_rate": 2e-5,
+            "epochs": 1,
+        },
         output_dir="outputs/python_rmu",
     )
     unlearner = Unlearner(config=config)

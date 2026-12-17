@@ -129,7 +129,16 @@ def show_log(event):
 def main():
     config = Config(
         yaml_path=Path(__file__).with_name("dpo.yaml"),
-        forget_loss={"beta": 0.1},
+        forget_loss={
+            "beta": 0.1,
+        },
+        retain_loss={
+            "weight": 1.0,
+        },
+        training={
+            "learning_rate": 2e-5,
+            "epochs": 1,
+        },
         output_dir="outputs/python_dpo",
     )
     unlearner = Unlearner(config=config)

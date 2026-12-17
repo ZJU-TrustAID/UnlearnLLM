@@ -10,6 +10,16 @@ def show_log(event):
 def main():
     config = Config(
         yaml_path=Path(__file__).with_name("me.yaml"),
+        forget_loss={
+            "weight": 1.0,
+        },
+        retain_loss={
+            "weight": 1.0,
+        },
+        training={
+            "learning_rate": 2e-5,
+            "epochs": 1,
+        },
         output_dir="outputs/python_me",
     )
     unlearner = Unlearner(config=config)
