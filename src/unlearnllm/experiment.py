@@ -65,7 +65,7 @@ class Experiment:
             if hasattr(self.engine, "validate"):
                 self.engine.validate(self.spec)
         self.prepare_output()
-        self._save_result("status.json", {"training": "running", "evaluation": "pending"})
+        self._save_result("status.json", {"training": "running", "evaluation": "not_run"})
         try:
             training_result = self.engine.fit(self.spec)
         except Exception as exc:
@@ -74,24 +74,17 @@ class Experiment:
         self._save_result("training_result.json", training_result)
         if isinstance(training_result, dict) and training_result.get('model_path'):
             from .evaluation.config_export import save_evaluation_config
-            save_evaluation_config(self.spec, training_result['model_path'])
-        evaluation = self.spec.raw.get("evaluation") or {}
-        if evaluation.get("enabled") and evaluation.get("after_training"):
-            evaluator = self.evaluator
-            if evaluator is None:
-                from .evaluation import EvaluationOrchestrator
-
-                evaluator = EvaluationOrchestrator()
-            self._save_result("status.json", {"training": "succeeded", "evaluation": "running"})
             try:
-                evaluation_result = evaluator.run(self.spec, training_result)
+                save_evaluation_config(self.spec, training_result['model_path'])
             except Exception as exc:
-                self._save_result("status.json", {"training": "succeeded", "evaluation": "failed", "error": str(exc)})
-                raise
-            self._save_result("evaluation_result.json", evaluation_result)
-            self._save_result("status.json", {"training": "succeeded", "evaluation": "succeeded"})
-            return {"training": training_result, "evaluation": evaluation_result}
-        self._save_result("status.json", {"training": "succeeded", "evaluation": "disabled"})
+                self._save_result("status.json", {
+                    "training": "succeeded", "evaluation": "not_run", "evaluation_config_error": str(exc),
+                })
+                raise RuntimeError(
+                    f"Training succeeded but evaluation config export failed in {self.spec.output_dir}. "
+                    "Use unlearn eval-config --from-output with that directory to retry."
+                ) from exc
+        self._save_result("status.json", {"training": "succeeded", "evaluation": "not_run"})
         return training_result
 
     def _save_result(self, filename, value):

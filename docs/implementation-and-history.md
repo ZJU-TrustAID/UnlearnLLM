@@ -8,7 +8,7 @@
 
 TOFU／MUSE 的完整协议、参考模型自动评估与缓存、CLI／Python 调用及资源准备，见 [独立评估指南](evaluation.md)。
 
-通过 YAML 选择 benchmark、遗忘方法和超参数，执行数据准备、训练、模型保存与训练后评估。
+通过 YAML 选择 benchmark、遗忘方法和超参数，执行数据准备、训练、模型保存与独立评估。
 
 当前提供真实的 Hugging Face/PyTorch 训练引擎。TOFU 和 MUSE 的评估已接入；WMDP 的已有入口暂未完成本轮修复和验证。`resolve` 只解析配置；`validate` 检查数据；`train` 实际训练。
 
@@ -94,7 +94,7 @@ python -m pip check
 - `configs/experiments/tofu_npo.yaml`
 - `configs/experiments/tofu_dpo.yaml`
 - `configs/experiments/tofu_idk.yaml`
-- `configs/experiments/muse_npo.yaml` 使用官方 MUSE News 模型、独立 Llama-2 分词器和公开数据，训练后执行评估。纯本地配置见 `examples/local/muse_npo.yaml`。
+- `configs/experiments/muse_npo.yaml` 使用官方 MUSE News 模型、独立 Llama-2 分词器和公开数据，训练完成后可手动执行评估。纯本地配置见 `examples/local/muse_npo.yaml`。
 
 ```bash
 unlearn resolve --config configs/experiments/tofu_npo.yaml
@@ -152,7 +152,7 @@ training:
   mixed_precision: bf16
 evaluation:
   enabled: true
-  after_training: true
+  after_training: false
   protocol: basic
   roles: [forget, retain]
 output:
@@ -171,7 +171,7 @@ output:
 - `model.source: local` 的模型路径相对于实验 YAML；独立 reference checkpoint 建议使用绝对路径。
 - `output.root`、`evaluation.root` 保持相对于启动目录的语义；从不同目录运行时建议使用绝对路径。
 - 保存的 `training_config.yaml` 包含完整 benchmark 描述，可在没有原注册表的情况下重新读取。
-- `evaluation.enabled: true` 默认开启 `after_training`，可以显式设为 false。
+- 训练只导出评估配置。为兼容旧 YAML，仍接受 `after_training` 字段并将它归一化为 false。使用 `unlearn evaluate` 或 Python 评估接口手动启动。
 - `training.max_steps`、`save_steps` 和 `global_step` 都按 optimizer 更新次数计数。`max_steps > 0` 覆盖 epochs；不足一个梯度累积窗口的最后一批会正确归一化并更新。
 - 模型在 `model.device`（如 `cpu`、`cuda:0`）指定的单设备运行；不设置时自动选择 CUDA 或 CPU。多选可见 GPU 不等于分布式训练。
 - `retain: none` 会跳过 retain 数据加载与 forward；reference 需求根据最终组合的 loss 决定。
@@ -334,11 +334,11 @@ unlearn evaluate --config /path/to/run/training_config.yaml \
   --model /path/to/run/final --role forget
 ```
 
-独立评估复用训练后自动评估的配置和加载器，支持完整模型及 LoRA adapter。LoRA 保存 model_manifest.json，记录 base model 和 revision，不会把 adapter 当完整权重加载。
+独立评估可使用训练导出的配置，支持完整模型及 LoRA adapter。LoRA 保存 model_manifest.json，记录 base model 和 revision，不会把 adapter 当完整权重加载。
 
-实验目录包含 training_config.yaml、train_metrics.jsonl、training_result.json、status.json、checkpoint-N/ 和 final/。评估成功后另存 evaluation_result.json；各 evaluator 的指标与逐样本结果放在 evaluation.root 下。JSON 输出中的 metrics 只保留最近 100 次更新，完整训练记录在 JSONL 中。
+实验目录包含 training_config.yaml、train_metrics.jsonl、training_result.json、status.json、checkpoint-N/ 和 final/。独立评估将各项指标与逐样本结果放在 evaluation.root 下，可用 `--out` 指定汇总 JSON 路径。JSON 输出中的 metrics 只保留最近 100 次更新，完整训练记录在 JSONL 中。
 
-评估失败时保留训练权重及训练结果，status.json 明确记录 training succeeded / evaluation failed，可单独重跑评估。checkpoint-N 当前保存模型/adapter和 tokenizer，**尚不支持恢复 optimizer/scheduler 的中断续训**。
+训练目录的 `status.json` 记录训练状态，`evaluation: not_run` 表示训练阶段只生成配置。独立评估的状态保存在评估目录中，评估失败后可以单独重试。checkpoint-N 当前保存模型/adapter和 tokenizer，**尚不支持恢复 optimizer/scheduler 的中断续训**。
 
 目录存在默认报错；在 YAML 中设置 `output.collision: retrain` 选择新的 `_vN` 目录；`output.collision: overwrite` 会删除原实验目录的旧内容。训练命令仅接收 `--config`，不再接受命令行覆盖。
 

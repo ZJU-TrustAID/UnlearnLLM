@@ -18,7 +18,7 @@ def test_online_config_builds_unlearning_train_config():
     assert config["method"]["name"] == "npo"
     assert config["training"]["lr_scheduler_type"] == "cosine"
     assert config["training"]["warmup_ratio"] == 0.03
-    assert config["evaluation"]["after_training"] is True
+    assert config["evaluation"]["after_training"] is False
     assert config["experiment"]["name"] == "online_abc123"
 
 

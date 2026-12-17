@@ -105,7 +105,7 @@ def test_overwrite_prepares_current_run_directory(tmp_path):
     assert (output / "training_config.yaml").exists()
 
 
-def test_fit_runs_configured_evaluator_after_training(tmp_path):
+def test_legacy_after_training_requires_explicit_evaluation(tmp_path):
     experiment, _ = _files(tmp_path)
     config = yaml.safe_load(experiment.read_text(encoding="utf-8"))
     config["evaluation"] = {"enabled": True, "after_training": True}
@@ -120,12 +120,17 @@ def test_fit_runs_configured_evaluator_after_training(tmp_path):
             calls.append((spec.raw["benchmark"]["name"], training_result["model_path"]))
             return {"forget": {"ok": True}}
 
-    result = __import__("unlearnllm").Experiment.from_config(
+    experiment = __import__("unlearnllm").Experiment.from_config(
         config, engine=Engine(), evaluator=Evaluator()
-    ).fit()
+    )
+    result = experiment.fit()
+    assert calls == []
+    assert experiment.spec.raw["evaluation"]["after_training"] is False
+    assert not (Path(experiment.spec.output_dir) / "evaluation_result.json").exists()
+    evaluation = experiment.evaluate(result["model_path"])
 
     assert calls == [("tofu", str(tmp_path / "checkpoint"))]
-    assert result["evaluation"]["forget"]["ok"] is True
+    assert evaluation["forget"]["ok"] is True
 
 
 def _config(experiment: Path) -> dict:
@@ -242,7 +247,7 @@ def test_nested_overrides_and_paths_resolve_at_declaring_file(tmp_path, monkeypa
     assert spec.raw['benchmark']['source']['root'] == str(tmp_path/'new-data')
     assert spec.raw['benchmark']['root'] == str(tmp_path/'data/tofu')
     assert spec.raw['method']['refusal']['path'] == str(tmp_path/'refusals.jsonl')
-    assert spec.raw['evaluation']['after_training'] is True
+    assert spec.raw['evaluation']['after_training'] is False
 
 
 def test_objective_override_controls_reference_requirement(tmp_path):

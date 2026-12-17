@@ -153,7 +153,7 @@ def build_training_config(payload: dict, job_id: str) -> dict:
         },
         "evaluation": {
             "enabled": bool(payload.get("evaluation", False)),
-            "after_training": bool(payload.get("evaluation", False)) and bool(payload.get("after_training", True)),
+            "after_training": False,
         },
         "output": {"root": training_output_directory(payload, model, method), "layout": "direct", "collision": "error"},
     }

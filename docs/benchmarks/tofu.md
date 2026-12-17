@@ -115,7 +115,7 @@ unlearner.close()
 
 前端选择 TOFU、对应初始模型与物理 GPU，再选择 forget05/retain95 和遗忘方法。网页只启动训练；完成后使用实际产物目录执行下面的独立评估。网页默认输出路径可能与本页 CLI 不同，应以页面与日志为准。
 
-## 4. 训练产物与自动评估配置
+## 4. 训练产物与独立评估配置
 
 本例采用 direct 布局：
 
@@ -164,10 +164,18 @@ unlearn evaluate --config outputs/tofu_npo/evaluation_config.yaml \
 ```python
 from unlearnllm.evaluation import TofuEvaluator
 
-evaluator = TofuEvaluator(config="outputs/tofu_npo/evaluation_config.yaml")
+evaluator = TofuEvaluator(
+    config="outputs/tofu_npo/evaluation_config.yaml",
+)
 report = evaluator.evaluate()
 print(report)
-report.save("outputs/tofu_python_evaluation.json")
+report.save(path="outputs/tofu_evaluation.json")
+```
+
+命令行与 Python 示例任选其一。也可直接运行仓库中的 Python 脚本。
+
+```bash
+python examples/evaluation/evaluate_tofu.py
 ```
 
 这一步使用已经训练并保存的模型，不重新执行遗忘训练；完整指标与参考条件仍由评估 YAML 决定。

@@ -41,8 +41,7 @@ def validate_experiment(spec, *, check_data=True, evaluation_only=False):
                     raise ValueError(f"The {role} dataset is empty")
                 counts[role] = count
             report["training_examples"] = counts
-    evaluation = raw.get("evaluation") or {}
-    if evaluation_only or (evaluation.get("enabled") and evaluation.get("after_training")):
+    if evaluation_only:
         entries = evaluator_specs(spec)
         report["evaluation_roles"] = [role for role, *_ in entries]
         if check_data:

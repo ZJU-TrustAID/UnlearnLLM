@@ -12,7 +12,7 @@ CATALOG = {
         "knowmem_r": (True, "Knowledge preservation on retain data"),
         "verbmem_f": (True, "Verbatim memorization"),
         "privacy_auc": (True, "Raw forget/holdout Min-40% attack AUC"),
-        "privleak": (True, "Privacy leakage relative to a matching reference AUC"),
+        "privleak": (False, "Privacy leakage relative to a matching reference AUC"),
     },
 }
 
@@ -54,7 +54,8 @@ def metric_help(benchmark=None):
                  "If none is identified: A retain-only model path is required.",
                  "A matching existing reference artifact can also be supplied with --reference-records."]
     else:
-        rows += ["", "Public evaluation data are downloaded automatically when enabled.",
+        rows += ["", "MUSE presets use bfloat16. Select privleak explicitly with a matching reference.",
+                 "Public evaluation data are downloaded automatically when enabled.",
                  "The published reference AUC is automatic only for a matching official model lineage,",
                  "official privacy data, tokenizer and full-context float32 scoring protocol.",
                  "For other settings provide --reference-model, --reference-records, or",

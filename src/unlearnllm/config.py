@@ -196,7 +196,8 @@ def resolve_experiment(config: dict[str, Any], *, config_path: str | Path = "<me
         if (training.get(key) or {}).get(path_key):
             training[key][path_key] = _absolute(training[key][path_key], directory)
     evaluation = resolved.setdefault("evaluation", {"enabled": False})
-    evaluation.setdefault("after_training", bool(evaluation.get("enabled")))
+    # Accept legacy YAML without scheduling an evaluation during training.
+    evaluation["after_training"] = False
     model = resolved["model"]
     # Official MUSE target repositories contain weights only.
     if model.get("source") != "local" and model["name_or_path"] in (

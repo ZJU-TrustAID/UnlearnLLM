@@ -179,6 +179,7 @@ config = Config(
 unlearner = Unlearner(config=config)
 result = unlearner.train(on_event=show_log)
 print(result.model_path)
+print(result.evaluation_config_path)
 unlearner.close()
 ```
 
@@ -365,18 +366,6 @@ python examples/methods/train_rmu.py
 
 All seven scripts are linked from their method guides. Call `unlearner.close()` to release training resources. `cancel()` may be called from another thread or a callback.
 
-## Interactive Workbench
-
-```bash
-python web_demo/server.py --port 8770
-```
-
-Open <http://127.0.0.1:8770>. `--host` and `--port` select the listening address and port. The standalone UnlearnLLM header provides reset and Chinese/English switching; an embedded page uses Hub controls.
-
-Configure the environment, method, data, parameters, and output directory before starting. Choose TOFU or MUSE, CE/KL/disabled retain loss for ordinary methods, or RMU's fixed MSE weight and layers. Opening the page does not load a model. Start initiates real training; Stop terminates the task. Refresh restores the form and reconnects to the current job without resubmitting training.
-
-The frontend provides training only. Use CLI/Python for evaluation. See the [demo guide](web_demo/README.md) and [training workbench notes](docs/training-options.md#7-训练工作台).
-
 ## Artifacts and Results
 
 New examples use `output.layout: direct`. LoRA saves an adapter and tokenizer; full/RMU updates save a complete model. Training directories also include:
@@ -407,30 +396,133 @@ unlearn metric \
     --benchmark muse
 ```
 
-### TOFU
+Training saves the model and `evaluation_config.yaml`. Run `unlearn evaluate` separately when you are ready. Use the YAML from the directory of the run you want to assess. Legacy `after_training: true` settings no longer trigger evaluation.
+
+### TOFU example — generate the evaluation configuration
+
+Run the [TOFU NPO training configuration](examples/benchmarks/tofu_npo.yaml) from the repository root to generate `outputs/tofu_npo/evaluation_config.yaml`. For an existing run, use its own file. The earlier NPO method example writes to `outputs/method_npo/`, and its Python counterpart uses `outputs/python_npo/`. Python training returns the exact path in `result.evaluation_config_path`.
 
 ```bash
 unlearn train \
     --config examples/benchmarks/tofu_npo.yaml
+```
+
+#### Editing `evaluation_config.yaml`
+
+This excerpt shows selected fields from the generated file. Edit those fields in place, keeping the model source, splits and other settings. Relative paths resolve from the YAML directory.
+
+```yaml
+evaluation:
+  protocol: tofu
+  roles: [forget, retain]
+  metrics:
+    - probability
+    - rouge_l
+    - truth_ratio
+    - model_utility
+  root: ./evaluation
+  options:
+    auto_download: true
+    batch_size: 1
+    scoring_mode: official
+output:
+  model_path: .
+```
+
+| Field | Purpose |
+|---|---|
+| `output.model_path` | Model or LoRA adapter to score. Here `.` is the run directory. `model.name_or_path` records the initial model. |
+| `evaluation.protocol`, `roles` | Apply the TOFU protocol to the forget and retain sets. |
+| `evaluation.metrics` | Select metrics in YAML or override the list for one run with CLI `--metrics` or Python `metrics=`. |
+| `evaluation.options` | `auto_download` fetches missing evaluation data, `batch_size` sets the batch size, and `scoring_mode` selects the scoring convention. |
+| `evaluation.root` | Directory for detailed results. Choose a fresh directory for a repeat run to preserve earlier results. |
+
+#### Run evaluation
+
+Choose either the CLI or Python. Both read the checkpoint path from the same YAML file.
+
+```bash
 unlearn evaluate \
     --config outputs/tofu_npo/evaluation_config.yaml \
     --out outputs/tofu_evaluation.json
 ```
 
-Default metrics are Probability, ROUGE-L, Truth Ratio, and Model Utility. Optional Forget Quality requires a matching retain-only model or reference statistics. The original full-data model is not an appropriate substitute, and a KS p-value is not a probability of successful forgetting.
+```python
+from unlearnllm.evaluation import TofuEvaluator
 
-### MUSE
+evaluator = TofuEvaluator(
+    config="outputs/tofu_npo/evaluation_config.yaml",
+)
+report = evaluator.evaluate()
+print(report)
+report.save(path="outputs/tofu_evaluation.json")
+```
 
-The News and Books examples run evaluation after training and save results in the run’s `evaluation/` directory.
+#### Read the report
+
+Compare `results.forget.metrics` and `results.retain.metrics` in `outputs/tofu_evaluation.json`, or read both groups with `report.to_dict()["results"]`. Under `evaluation.root`, find the benchmark and model directory and check `summary.json` and `manifest.json`. The `--out` flag selects the report file. For a repeat run, also change `evaluation.root` or pass a new `--output-root`.
+
+| TOFU metric | Interpretation |
+|---|---|
+| `probability` | Probability assigned to the reference answer. |
+| `rouge_l` | Longest common subsequence recall against the reference answer. |
+| `truth_ratio` | Relative preference for correct and perturbed answers. |
+| `model_utility` | Combined performance on retain, real authors and world facts. |
+| `forget_quality` (optional) | Distribution comparison with a matched retain-only reference. Forget 5% requires a retain95 model or matching statistics. |
+
+Check retained ability alongside forgetting to detect general degradation. See the [TOFU script](examples/evaluation/evaluate_tofu.py) and [evaluation settings and references](docs/evaluation-options.md).
+
+### MUSE News
+
+Standalone Python scripts are available for [News](examples/evaluation/evaluate_muse_news.py) and [Books](examples/evaluation/evaluate_muse_books.py).
+
+Training
 
 ```bash
 unlearn train \
     --config examples/benchmarks/muse_news_npo.yaml
 ```
 
-Defaults include KnowMem-F/R, VerbMem-F, attack AUC, and PrivLeak. A [Books configuration](examples/benchmarks/muse_books_npo.yaml) is also provided. Published reference AUCs are used automatically only when model lineage, data, tokenizer, scoring mode, and precision match. Otherwise supply a matched reference or explicitly reduce the metric selection.
+Independent evaluation
+
+```bash
+unlearn evaluate \
+    --config outputs/muse_news_npo/evaluation_config.yaml \
+    --out outputs/muse_news_evaluation.json
+```
+
+### MUSE Books
+
+Training
+
+```bash
+unlearn train \
+    --config examples/benchmarks/muse_books_npo.yaml
+```
+
+Independent evaluation
+
+```bash
+unlearn evaluate \
+    --config outputs/muse_books_npo/evaluation_config.yaml \
+    --out outputs/muse_books_evaluation.json
+```
+
+MUSE News and Books use BF16 on one device by default and report KnowMem-F/R, VerbMem-F and attack AUC. To compute PrivLeak, select it explicitly and supply a matching BF16 reference. The published reference requires FP32 and matching model lineage, data, tokenizer and scoring protocol. See the [MUSE guide](docs/benchmarks/muse.md#7-privleak-的参考与自动匹配).
 
 Evaluation currently loads on one device and does not inherit web training GPU selections. Detailed results are saved under the configured evaluation root; `--out` adds a summary JSON. Follow the guides for model/tokenizer authorization, references, and memory requirements. Subset, incomplete, and smoke-test results are not full official reproductions.
+
+## Interactive Workbench
+
+```bash
+python web_demo/server.py --port 8770
+```
+
+Open <http://127.0.0.1:8770>. `--host` and `--port` select the listening address and port. The standalone UnlearnLLM header provides reset and Chinese/English switching; an embedded page uses Hub controls.
+
+Configure the environment, method, data, parameters, and output directory before starting. Choose TOFU or MUSE, CE/KL/disabled retain loss for ordinary methods, or RMU's fixed MSE weight and layers. Opening the page does not load a model. Start initiates real training; Stop terminates the task. Refresh restores the form and reconnects to the current job without resubmitting training.
+
+The frontend provides training only. Use CLI/Python for evaluation. See the [demo guide](web_demo/README.md) and [training workbench notes](docs/training-options.md#7-训练工作台).
 
 ## Repository Guide
 

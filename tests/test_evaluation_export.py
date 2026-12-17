@@ -104,9 +104,9 @@ def test_official_muse_export_preserves_actual_corpus_and_default_metrics(tmp_pa
     assert exported['benchmark']['options']['corpus']=='books'
     assert exported['evaluation']['options']['data_root'].endswith('/muse/books')
     assert exported['evaluation']['reference']['published']=='auto'
-    assert exported['evaluation']['dtype']=='float32'
+    assert exported['evaluation']['dtype']=='bfloat16'
     assert exported['evaluation']['tokenizer']=='meta-llama/Llama-2-7b-hf'
-    assert exported['evaluation']['metrics']==['knowmem_f','knowmem_r','verbmem_f','privacy_auc','privleak']
+    assert exported['evaluation']['metrics']==['knowmem_f','knowmem_r','verbmem_f','privacy_auc']
 
 
 def test_eval_config_cli_backfills_without_loading_models(local_experiment,tmp_path,monkeypatch,capsys):
@@ -148,3 +148,63 @@ def test_cli_uses_yaml_metrics_when_not_overridden(local_experiment,tmp_path,cap
     report=json.loads(capsys.readouterr().out)
     assert set(report['results']['forget']['metrics'])=={'forget_Q_A_Prob'}
     assert 'model_utility' not in report['results']['retain']['metrics']
+
+
+@pytest.mark.parametrize('task', ['tofu', 'muse_news', 'muse_books'])
+def test_example_reads_edited_yaml_only_on_explicit_evaluation(task, tmp_path, monkeypatch):
+    import runpy
+
+    root = Path(__file__).resolve().parents[1]
+    yaml_path = root / 'examples/benchmarks' / f'{task}_npo.yaml'
+    config = yaml.safe_load(yaml_path.read_text())
+    run = tmp_path / 'outputs' / f'{task}_npo'
+    config['output']['root'] = str(run)
+    config['evaluation'] = {'enabled': True, 'after_training': True}
+    requested = 'probability' if task == 'tofu' else 'knowmem_f'
+    calls = []
+
+    class Engine:
+        def fit(self, spec):
+            return {'model_path': spec.output_dir}
+
+    def evaluate(self, spec, result):
+        assert Path(result['model_path']) == run
+        assert spec.raw['evaluation']['metrics'] == [requested]
+        calls.append(spec.raw['benchmark']['name'])
+        return {}
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(EvaluationOrchestrator, 'run', evaluate)
+    Experiment.from_config(config, engine=Engine()).fit()
+    assert not calls
+    assert json.loads((run / 'status.json').read_text())['evaluation'] == 'not_run'
+    path = run / 'evaluation_config.yaml'
+    exported = yaml.safe_load(path.read_text())
+    assert exported['output']['model_path'] == '.'
+    assert exported['evaluation']['after_training'] is False
+    exported['evaluation']['metrics'] = [requested]
+    path.write_text(yaml.safe_dump(exported))
+    runpy.run_path(str(root / 'examples/evaluation' / f'evaluate_{task}.py'), run_name='__main__')
+    assert calls == [task.split('_')[0]]
+    report = json.loads((run.parent / f'{task}_evaluation.json').read_text())
+    assert report['benchmark'] == calls[0] and Path(report['model']) == run
+
+
+def test_failed_export_keeps_completed_training_status(local_experiment, monkeypatch):
+    config, *_ = local_experiment
+
+    class Engine:
+        def fit(self, spec):
+            return {'model_path': spec.output_dir}
+
+    def fail(*args):
+        raise OSError('cannot save YAML')
+
+    monkeypatch.setattr('unlearnllm.evaluation.config_export.save_evaluation_config', fail)
+    experiment = Experiment.from_config(config, engine=Engine())
+    with pytest.raises(RuntimeError, match='Training succeeded'):
+        experiment.fit()
+    run = Path(experiment.spec.output_dir)
+    assert (run / 'training_result.json').is_file()
+    status = json.loads((run / 'status.json').read_text())
+    assert status == {'training': 'succeeded', 'evaluation': 'not_run', 'evaluation_config_error': 'cannot save YAML'}

@@ -40,9 +40,9 @@ training:
   mixed_precision: bf16
 evaluation:
   enabled: true
-  after_training: true
-  dtype: float32
-  metrics: [knowmem_f, knowmem_r, verbmem_f, privacy_auc, privleak]
+  after_training: false
+  dtype: bfloat16
+  metrics: [knowmem_f, knowmem_r, verbmem_f, privacy_auc]
   root: ../../outputs/muse_books_npo/evaluation
   options:
     data_root: ../../data/evaluation/muse/books

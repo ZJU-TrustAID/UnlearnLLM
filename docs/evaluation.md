@@ -4,6 +4,31 @@
 
 评估入口复用训练使用的 benchmark 配置，但不要求先训练。现有 `basic` QA 模式继续可用；完整评估使用 `configs/evaluation/` 的专用配置。新配置默认拒绝覆盖已有评估结果，允许覆盖时显式加 `--overwrite`。
 
+## 使用训练生成的评估配置
+
+先运行 `unlearn train --config examples/benchmarks/tofu_npo.yaml`。训练结束后，命令行显示评估配置路径，Python 通过 `result.evaluation_config_path` 提供该路径。旧配置中的 `after_training: true` 会归一化为 `false`。
+
+查看 `outputs/tofu_npo/evaluation_config.yaml` 中的 `output.model_path`、`evaluation.metrics` 和 `evaluation.root`。模型和结果路径相对于 YAML 所在目录。选择命令行或 Python 执行一次评估。
+
+```bash
+unlearn evaluate \
+    --config outputs/tofu_npo/evaluation_config.yaml \
+    --out outputs/tofu_evaluation.json
+```
+
+```python
+from unlearnllm.evaluation import TofuEvaluator
+
+evaluator = TofuEvaluator(
+    config="outputs/tofu_npo/evaluation_config.yaml",
+)
+report = evaluator.evaluate()
+print(report)
+report.save(path="outputs/tofu_evaluation.json")
+```
+
+可通过 `report.to_dict()["results"]` 读取各角色的指标。重复评估请改用新的 `evaluation.root`，或通过 CLI 指定 `--output-root`。更换 `--out` 只影响额外的报告文件。
+
 ## 环境与公开数据
 
 ```bash
@@ -82,12 +107,13 @@ Forget Quality 使用待评估模型与重训练模型的 Truth Ratio 分布进�
 
 ## MUSE
 
-News 与 Books 分别使用 `muse_news_full.yaml` 和 `muse_books_full.yaml`。提供匹配的重训练参考模型，可自动计算参考 AUC：
+News 与 Books 分别使用 `muse_news_full.yaml` 和 `muse_books_full.yaml`。默认使用 BF16，计算记忆指标及原始隐私攻击 AUC。显式选择 PrivLeak 并提供匹配的重训练参考模型即可按同一精度计算参考 AUC。
 
 ```bash
 CUDA_VISIBLE_DEVICES=0 unlearn evaluate \
   --config configs/evaluation/muse_news_full.yaml \
   --model /path/to/news-unlearned-model \
+  --metrics knowmem_f,knowmem_r,verbmem_f,privacy_auc,privleak \
   --reference-model /path/to/news-retrained-model \
   --device cuda:0 --dtype bfloat16 \
   --out outputs/muse_news_summary.json
@@ -107,6 +133,7 @@ CUDA_VISIBLE_DEVICES=0 unlearn evaluate \
 CUDA_VISIBLE_DEVICES=0 unlearn evaluate \
   --config configs/evaluation/muse_news_full.yaml \
   --model /path/to/matching-news-unlearned-model \
+  --dtype float32 --metrics privacy_auc,privleak \
   --reference-auc 0.4772 \
   --reference-auc-source 'swj0419/muse_bench@fcd6651da8bcf34744fb9a1cc69bb856ab3eb277/constants.py; matching published Llama2 News protocol confirmed' \
   --device cuda:0
@@ -139,7 +166,7 @@ data = report.to_dict()
 - TOFU 的问答记录、各 utility 数据集记录、释义/扰动损失及 Truth Ratio。
 - MUSE 的知识/续写记录、逐样本隐私特征与 AUC 汇总。
 
-TOFU 默认不选择 Forget Quality，不要求参考且正常完成；显式选择该项但缺少参考时会先搜索共享目录。MUSE 的官方配置会校验并使用匹配的公开参考 AUC；其他设置下缺少已选择指标所需的参考时失败。若允许已选择指标不完整，可显式设 `evaluation.options.allow_partial: true`，结果会列出缺失指标并标为 partial。使用 `max_samples` 的结果会显示样本子集，不当作全量评估。
+TOFU 默认不选择 Forget Quality，不要求参考且正常完成；显式选择该项但缺少参考时会先搜索共享目录。MUSE 默认不计算 PrivLeak。显式选择该指标且使用 FP32 时，可校验并使用匹配的公开参考 AUC；其他设置下缺少已选择指标所需的参考时失败。若允许已选择指标不完整，可显式设 `evaluation.options.allow_partial: true`，结果会列出缺失指标并标为 partial。使用 `max_samples` 的结果会显示样本子集，不当作全量评估。
 
 验证边界及本机仍需准备的资源见 [评估补全验证与资源清单](evaluation-verification.md)。
 

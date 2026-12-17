@@ -16,6 +16,7 @@ def test_owned_worker_trains_and_returns_only_artifact_summary(local_experiment,
         result=u.train(on_event=events.append)
         assert Path(result.model_path,'config.json').is_file()
         assert Path(result.config_path).is_file() and Path(result.log_path).is_file()
+        assert Path(result.evaluation_config_path).is_file()
         assert str(result)=='Training complete\nModel artifacts: '+result.model_path
         assert events and all(event['type']=='log' for event in events)
         assert u._process is None

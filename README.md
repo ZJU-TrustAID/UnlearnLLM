@@ -181,6 +181,7 @@ config = Config(
 unlearner = Unlearner(config=config)
 result = unlearner.train(on_event=show_log)
 print(result.model_path)
+print(result.evaluation_config_path)
 unlearner.close()
 ```
 
@@ -367,20 +368,6 @@ python examples/methods/train_rmu.py
 
 其他脚本与 YAML 一起链接在各[方法指南](#遗忘损失-forget_loss)中。调用 `unlearner.close()` 释放训练资源。需要取消时可由另一线程或回调调用 `cancel()`。
 
-## 在线演示功能
-
-完成安装后，在工具包根目录运行：
-
-```bash
-python web_demo/server.py --port 8770
-```
-
-浏览器打开 <http://127.0.0.1:8770>，可用 `--host`、`--port` 调整监听设置。页面标题为 UnlearnLLM，独立页提供重置和中英文切换，Hub 内嵌时使用 Hub 顶栏。
-
-按环境、方法、数据、参数、输出和执行控制配置训练。可以选择 TOFU 或 MUSE，调整普通方法的 CE/KL/禁用保留项，或配置 RMU 的固定 MSE 权重与层号。打开页面不加载模型，点击开始后执行真实训练；运行中可停止，刷新只恢复表单并查询已有任务，不重新提交训练。
-
-网页只提供训练，独立评估在终端或 Python 中运行。操作和运行边界见 [web_demo/README.md](web_demo/README.md)及[通用训练配置](docs/training-options.md#7-训练工作台)。
-
 ## 训练产物与结果读取
 
 新方法与 benchmark 示例使用 `output.layout: direct`。LoRA 保存 adapter 与 tokenizer，full/RMU 保存完整模型；训练目录同时记录：
@@ -411,30 +398,135 @@ unlearn metric \
     --benchmark muse
 ```
 
-### TOFU
+训练完成后保存模型和 `evaluation_config.yaml`。需要评估时，请单独运行 `unlearn evaluate`，并使用对应训练目录里的配置。旧配置中的 `after_training: true` 也不会触发自动评估。
+
+### TOFU 实例：生成评估配置
+
+从工具包根目录运行 [TOFU NPO 训练配置](examples/benchmarks/tofu_npo.yaml)，生成 `outputs/tofu_npo/evaluation_config.yaml`。如果已完成训练，直接选用该次运行的文件。前面的 NPO 方法示例使用 `outputs/method_npo/`，Python 示例使用 `outputs/python_npo/`。Python 训练返回的 `result.evaluation_config_path` 给出实际路径。
 
 ```bash
 unlearn train \
     --config examples/benchmarks/tofu_npo.yaml
+```
+
+#### 如何修改 `evaluation_config.yaml`
+
+以下为生成文件的节选。请在原文件中修改相应字段，保留模型来源、数据划分和其他设置。相对路径从 YAML 所在目录解析。
+
+```yaml
+evaluation:
+  protocol: tofu
+  roles: [forget, retain]
+  metrics:
+    - probability
+    - rouge_l
+    - truth_ratio
+    - model_utility
+  root: ./evaluation
+  options:
+    auto_download: true
+    batch_size: 1
+    scoring_mode: official
+output:
+  model_path: .
+```
+
+| 字段 | 用途 |
+|---|---|
+| `output.model_path` | 待评估的模型或 LoRA 适配器。本例的 `.` 指向训练目录，`model.name_or_path` 记录初始模型。 |
+| `evaluation.protocol`、`roles` | 使用 TOFU 协议，分别评估遗忘集和保留集。 |
+| `evaluation.metrics` | 选择指标。可以删减列表，或临时通过 CLI 的 `--metrics` 或 Python 的 `metrics=` 覆盖。 |
+| `evaluation.options` | `auto_download` 按需补齐评估数据，`batch_size` 控制批大小，`scoring_mode` 选择评分方式。 |
+| `evaluation.root` | 详细结果目录。再次评估时可改用新目录，保留上次结果。 |
+
+#### 执行评估
+
+命令行和 Python 任选其一。两者读取同一份 YAML，使用其中记录的模型路径。
+
+```bash
 unlearn evaluate \
     --config outputs/tofu_npo/evaluation_config.yaml \
     --out outputs/tofu_evaluation.json
 ```
 
-默认选择 Probability、ROUGE-L、Truth Ratio、Model Utility。Forget Quality 为可选指标，需要匹配的 retain-only 模型或参考统计；不能用初始 full-data 模型代替，也不能将 KS p 值解释为成功遗忘概率。
+```python
+from unlearnllm.evaluation import TofuEvaluator
 
-### MUSE
+evaluator = TofuEvaluator(
+    config="outputs/tofu_npo/evaluation_config.yaml",
+)
+report = evaluator.evaluate()
+print(report)
+report.save(path="outputs/tofu_evaluation.json")
+```
 
-News 和 Books 示例会在训练后自动评估，结果保存在对应输出目录的 `evaluation/` 下。
+#### 读取结果
+
+在 `outputs/tofu_evaluation.json` 中对照 `results.forget.metrics` 与 `results.retain.metrics`。在 Python 中可用 `report.to_dict()["results"]` 读取两组结果。详细记录位于 `evaluation.root` 下，按基准和模型分目录保存，先查看 `summary.json` 和 `manifest.json`。只修改 `--out` 会改变汇总 JSON 的路径，重复评估请同时更换 `evaluation.root` 或显式使用 `--output-root`。
+
+| TOFU 指标 | 如何解读 |
+|---|---|
+| `probability` | 模型对参考回答赋予的概率。 |
+| `rouge_l` | 生成回答与参考回答的最长公共子序列召回率。 |
+| `truth_ratio` | 对正确回答和扰动回答的相对偏好。 |
+| `model_utility` | 综合保留集、真实作者和世界知识任务的表现。 |
+| `forget_quality`（可选） | 与匹配的保留集重训练参考比较分布。遗忘 5% 时需对应的 retain95 模型或参考统计。 |
+
+同时检查保留能力，排除整体能力下降造成的表面遗忘。详见 [TOFU 评估脚本](examples/evaluation/evaluate_tofu.py) 和 [配置与参考资源](docs/evaluation-options.md)。
+
+### MUSE News
+
+Python 独立评估脚本见 [News](examples/evaluation/evaluate_muse_news.py) 和 [Books](examples/evaluation/evaluate_muse_books.py)。
+
+训练
 
 ```bash
 unlearn train \
     --config examples/benchmarks/muse_news_npo.yaml
 ```
 
-默认选择 KnowMem-F/R、VerbMem-F、隐私攻击 AUC 和 PrivLeak。Books 有[对应完整 YAML](examples/benchmarks/muse_books_npo.yaml)。公开参考 AUC 仅在模型来源、数据、tokenizer、评分模式和精度匹配时自动使用；其他情况需要匹配参考或明确减少指标。
+独立评估
+
+```bash
+unlearn evaluate \
+    --config outputs/muse_news_npo/evaluation_config.yaml \
+    --out outputs/muse_news_evaluation.json
+```
+
+### MUSE Books
+
+训练
+
+```bash
+unlearn train \
+    --config examples/benchmarks/muse_books_npo.yaml
+```
+
+独立评估
+
+```bash
+unlearn evaluate \
+    --config outputs/muse_books_npo/evaluation_config.yaml \
+    --out outputs/muse_books_evaluation.json
+```
+
+MUSE News 和 Books 默认使用 BF16 单设备评估，计算 KnowMem-F/R、VerbMem-F 和隐私攻击 AUC。PrivLeak 需显式选择并提供匹配的 BF16 参考。使用官方公开参考时，请切换到 FP32 并核对模型、数据、分词器与评分协议。详见 [MUSE 评估指南](docs/benchmarks/muse.md#7-privleak-的参考与自动匹配)。
 
 评估当前单设备加载，不继承网页多卡训练配置。完整结果按配置中的评估根目录保存，`--out` 额外写汇总 JSON。模型与受限 tokenizer 访问授权、参考模型和评估显存需按指南准备；不把子集、缺项报告或流程测试称为完整官方复现。
+
+## 在线演示功能
+
+完成安装后，在工具包根目录运行：
+
+```bash
+python web_demo/server.py --port 8770
+```
+
+浏览器打开 <http://127.0.0.1:8770>，可用 `--host`、`--port` 调整监听设置。页面标题为 UnlearnLLM，独立页提供重置和中英文切换，Hub 内嵌时使用 Hub 顶栏。
+
+按环境、方法、数据、参数、输出和执行控制配置训练。可以选择 TOFU 或 MUSE，调整普通方法的 CE/KL/禁用保留项，或配置 RMU 的固定 MSE 权重与层号。打开页面不加载模型，点击开始后执行真实训练；运行中可停止，刷新只恢复表单并查询已有任务，不重新提交训练。
+
+网页只提供训练，独立评估在终端或 Python 中运行。操作和运行边界见 [web_demo/README.md](web_demo/README.md)及[通用训练配置](docs/training-options.md#7-训练工作台)。
 
 ## 仓库导航
 

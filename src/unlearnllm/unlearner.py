@@ -28,8 +28,13 @@ class TrainingResult:
     config_path: str
     log_path: str
     status: str = 'succeeded'
+
     def __str__(self):
         return 'Training complete\nModel artifacts: ' + self.model_path
+
+    @property
+    def evaluation_config_path(self) -> str:
+        return str(Path(self.config_path).with_name('evaluation_config.yaml'))
 
 
 class Unlearner:

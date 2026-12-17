@@ -84,17 +84,18 @@ def test_real_training_save_reload_and_evaluation(local_experiment, tmp_path, me
         config['update'] = {'mode':'native_local', 'rmu':{'layers':[0,1,2]}}
     experiment = Experiment.from_config(config, engine=TorchTrainingEngine())
     result = experiment.fit()
-    assert result['training']['global_step'] == 1
-    assert result['training']['micro_step'] == 2
-    assert set(result['evaluation']) == {'forget','retain'}
-    saved, saved_tokenizer = load_model(result['training']['model_path'], device='cpu')
+    assert result['global_step'] == 1
+    assert result['micro_step'] == 2
+    evaluation = experiment.evaluate(result['model_path'])
+    assert set(evaluation) == {'forget','retain'}
+    saved, saved_tokenizer = load_model(result['model_path'], device='cpu')
     assert any(not torch.equal(value, saved.state_dict()[name]) for name, value in initial.state_dict().items())
     rerun = EvaluationOrchestrator().run(experiment.spec, {'model':saved,'tokenizer':saved_tokenizer})
     for role in rerun:
-        assert rerun[role].metrics == result['evaluation'][role].metrics
+        assert rerun[role].metrics == evaluation[role].metrics
     output = Path(experiment.spec.output_dir)
     assert (output/'checkpoint-1'/'model_manifest.json').is_file()
-    assert json.loads((output/'status.json').read_text()) == {'training':'succeeded','evaluation':'succeeded'}
+    assert json.loads((output/'status.json').read_text()) == {'training':'succeeded','evaluation':'not_run'}
     resolved = load_experiment(output/'training_config.yaml', collision='overwrite')
     assert resolved.raw['benchmark'] == experiment.spec.raw['benchmark']
 
@@ -104,7 +105,7 @@ def test_lora_adapter_restores_updated_predictions(local_experiment):
     config['update'] = {'mode':'lora', 'lora':{'rank':2,'alpha':4,'target_modules':['q_proj','v_proj']}}
     experiment = Experiment.from_config(config, engine=TorchTrainingEngine())
     result = experiment.fit()
-    trained, _ = load_model(result['training']['model_path'], device='cpu')
+    trained, _ = load_model(result['model_path'], device='cpu')
     ids = tokenizer('Who is Alice',return_tensors='pt')['input_ids']
     initial.eval()
     with torch.no_grad():
@@ -200,8 +201,9 @@ def test_failed_evaluation_keeps_training_result(local_experiment):
         def run(self,*args):
             raise RuntimeError('intentional evaluation failure')
     experiment = Experiment.from_config(config,engine=TorchTrainingEngine(),evaluator=BrokenEvaluator())
+    trained = experiment.fit()
     with pytest.raises(RuntimeError,match='intentional'):
-        experiment.fit()
+        experiment.evaluate(trained['model_path'])
     output = Path(experiment.spec.output_dir)
     assert json.loads((output/'status.json').read_text())['training'] == 'succeeded'
     assert (output/'training_result.json').is_file()
@@ -227,11 +229,13 @@ def test_muse_local_pipeline_and_optional_reference_auc(local_experiment, tmp_pa
     config['benchmark'].update(name='muse',adapter='muse',source={'type':'local','root':str(raw)},root=str(raw),splits={'forget':'forget','retain':'retain1'})
     config['training'].update(max_steps=1,max_length=16)
     config['evaluation']['options'].update(verbmem_max_new_tokens=2,reference_auc=.5,privacy_max_length=16)
-    result = Experiment.from_config(config,engine=TorchTrainingEngine()).fit()
-    metrics = result['evaluation']['forget'].metrics
+    experiment = Experiment.from_config(config, engine=TorchTrainingEngine())
+    trained = experiment.fit()
+    evaluation = experiment.evaluate(trained['model_path'])
+    metrics = evaluation['forget'].metrics
     assert {'knowmem_f','verbmem_f','auc_forget_holdout_Min-40%','privleak'} <= metrics.keys()
     assert metrics['privleak'] == pytest.approx(0.)
-    assert result['evaluation']['retain'].metadata['corpus'] == 'news'
+    assert evaluation['retain'].metadata['corpus'] == 'news'
 
 
 def test_evaluator_uses_overridden_splits(local_experiment):
@@ -264,7 +268,7 @@ def test_validate_cli_and_re_evaluate_cli(local_experiment,tmp_path,capsys):
     path.write_text(yaml.safe_dump(config))
     assert main(['validate','--config',str(path)]) == 0
     result = Experiment.from_yaml(path,engine=TorchTrainingEngine()).fit()
-    assert main(['evaluate','--config',str(path),'--model',result['training']['model_path'],'--role','forget']) == 0
+    assert main(['evaluate','--config',str(path),'--model',result['model_path'],'--role','forget']) == 0
 
 
 def test_partial_accumulation_matches_equivalent_batch(local_experiment):
@@ -448,9 +452,9 @@ def test_auto_chat_format_trains_and_evaluates_every_method(local_experiment,tmp
     assert batch[role]['labels'][0,:len(expected)].eq(-100).all()
     assert batch[role]['input_ids'][0,0]==expected[0]
     result=experiment.fit()
-    assert result['training']['global_step']==1
-    assert set(result['evaluation'])=={'forget','retain'}
-    saved,saved_tokenizer=load_model(result['training']['model_path'],device='cpu')
+    assert result['global_step']==1
+    assert set(experiment.evaluate(result['model_path']))=={'forget','retain'}
+    saved,saved_tokenizer=load_model(result['model_path'],device='cpu')
     assert saved_tokenizer.chat_template==tokenizer.chat_template
 
 

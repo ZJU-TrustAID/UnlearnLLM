@@ -384,7 +384,7 @@ print(report)
 report.save("evaluation.json")
 ```
 
-from_output 读取产物旁的 training_config.yaml 自动识别 benchmark、划分和模板，不猜测模型名称。评估所需参考仍须明确配置，不能自动把初始模型当重训练模型。训练默认不自动开启评估；若训练完直接 `unlearner.evaluate()`，默认使用这次训练产物。完整 TOFU/MUSE 指南见 [evaluation.md](evaluation.md)。
+`from_output` 优先读取运行目录的 `evaluation_config.yaml`，旧产物可用 `unlearn eval-config --from-output 运行目录` 补生成。需要复用同一评估协议时，显式指定生成的 YAML。详见 [评估指南](evaluation.md)。
 
 ## 4. 独立在线演示
 

@@ -26,7 +26,7 @@ def normalize_public_config(config, directory=None):
     public = {key:result.pop(key) for key in PUBLIC_FIELDS if key in result}
     if isinstance(result.get('model'),str):result['model']=model_mapping(result['model'], directory)
     if isinstance(result.get('update'),str):result['update']={'mode':result['update']}
-    if isinstance(result.get('evaluation'),bool):result['evaluation']={'enabled':result['evaluation'],'after_training':result['evaluation']}
+    if isinstance(result.get('evaluation'),bool):result['evaluation']={'enabled':result['evaluation'],'after_training':False}
     if isinstance(result.get('method'),str):result['method']={'name':result['method']}
     if isinstance(result.get('benchmark'),str):
         result['benchmark']={'name':result['benchmark'],'registry':str(ROOT/'configs/benchmarks.yaml')}

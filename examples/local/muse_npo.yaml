@@ -29,7 +29,7 @@ max_length: 512
 gpus: []
 evaluation:
   enabled: true
-  after_training: true
+  after_training: false
   root: ../../outputs/local_muse_npo/evaluation
   # PrivLeak additionally requires a matched reference for this local model.
   metrics: [knowmem_f, knowmem_r, verbmem_f, privacy_auc]

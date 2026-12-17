@@ -19,14 +19,14 @@ MUSE 从知识记忆、逐字记忆、隐私泄露和保留能力等角度检查
 
 两个官方 target 仓库均单独使用 `meta-llama/Llama-2-7b-hf` 分词器。首次下载需要先取得[仓库访问权限](https://huggingface.co/meta-llama/Llama-2-7b-hf)并登录 Hugging Face。训练可以用 `model.tokenizer` 指定匹配的本地目录或仓库 ID，评估默认沿用它。使用本地目录时，自动匹配官方参考 AUC 的限制见下文。
 
-Web 和 Hub 使用官方目标模型 ID 时，训练和训练后评估会按顺序检查以下目录。
+Web 和 Hub 使用官方目标模型 ID 时，训练时按顺序检查以下目录。
 
 1. 标准目录 `models/meta-llama/Llama-2-7b-hf/`。
 2. 旧版目录 `models/Llama-2-7b-hf/`，仅用于默认的 `main` 版本。
 
 完整的分词器可直接离线复用。两处都不完整时，程序仅向标准目录下载分词器文件，无需下载 Llama-2 权重。可用 `TRUSTLLM_MODELS_ROOT` 替换 `models/` 根目录。其他版本按模型目录规则独立存放。
 
-CLI 和 Python API 使用 HF 默认缓存，即使重用网页导出的 YAML 或设置了 `model.local_dir`，也不会自动将独立分词器下载到项目目录。使用 `configs/experiments/muse_npo.yaml` 可运行 News 训练和训练后评估。下方 News 和 Books 示例都在训练后自动评估，首次运行时按需下载评估数据。
+CLI 和 Python API 使用 HF 默认缓存，即使重用网页导出的 YAML 或设置了 `model.local_dir`，也不会自动将独立分词器下载到项目目录。News 和 Books 训练后仅保存模型与配置。启动独立评估时才会按需下载评估数据。
 
 ## 2. 数据分别用来做什么
 
@@ -87,9 +87,9 @@ training:
   mixed_precision: bf16
 evaluation:
   enabled: true
-  after_training: true
-  dtype: float32
-  metrics: [knowmem_f, knowmem_r, verbmem_f, privacy_auc, privleak]
+  after_training: false
+  dtype: bfloat16
+  metrics: [knowmem_f, knowmem_r, verbmem_f, privacy_auc]
   root: ../../outputs/muse_news_npo/evaluation
   options:
     data_root: ../../data/evaluation/muse/news
@@ -150,21 +150,21 @@ unlearner.close()
 
 Python 可用 loss 对象覆盖算法参数，规则见[通用配置](../training-options.md)。前端选择 MUSE、News/Books、对应目标模型、forget 和保留划分，支持 HF raw 或本地原始数据目录。网页只训练，结束后按实际输出目录进行独立评估。
 
-## 5. 产物与默认评估
+## 5. 产物与独立评估
 
 News 产物直接写入 `outputs/muse_news_npo/`，Books 为 `outputs/muse_books_npo/`。LoRA 保存 adapter，full/RMU 保存完整模型。成功保存后都有 `training_config.yaml`、`training_result.json`、`evaluation_config.yaml` 等记录。
 
-训练后自动执行评估，结果位于各自输出目录的 `evaluation/` 下。以下命令仅用于重新评估，`--overwrite` 会覆盖已有评估结果。
+训练完成后，可任选时机运行对应的独立评估命令。结果写入各自输出目录的 `evaluation/` 下。重复评估时，只有确定要覆盖已有结果才添加 `--overwrite`。
 
 ```bash
 unlearn metric --benchmark muse
 unlearn evaluate --config outputs/muse_news_npo/evaluation_config.yaml \
-  --overwrite --out outputs/muse_news_after.json
+  --out outputs/muse_news_evaluation.json
 ```
 
 ```bash
 unlearn evaluate --config outputs/muse_books_npo/evaluation_config.yaml \
-  --overwrite --out outputs/muse_books_after.json
+  --out outputs/muse_books_evaluation.json
 ```
 
 生成的评估 YAML 记录实际模型路径和初始来源，不需要重新填写 `--model`。需要比较初始模型时使用同一评估配置和对应 target 模型：
@@ -176,7 +176,7 @@ unlearn evaluate --config outputs/muse_news_npo/evaluation_config.yaml \
 
 在其他模型上独立评估时可使用 `configs/evaluation/muse_news_full.yaml` / `muse_books_full.yaml`。完整公开评估数据可按需获取并复用；模型权重和 `meta-llama/Llama-2-7b-hf` tokenizer 仍需具备下载权限，或提供经过确认的匹配本地 tokenizer。
 
-评估是单设备加载。默认官方 MUSE 配置采用 float32，长文本和词表计算也有额外开销，不能直接用 BF16 LoRA 训练的显存占用估算。资源不足可先选子集/指标走通流程，但改变精度、子集或评分上下文后，公开参考 AUC 不一定仍可使用。
+News 和 Books 默认在单设备上使用 BF16 评估，长文本和词表计算仍需额外显存。旧实验的评估 YAML 会保留原有精度和指标。要按新默认值重跑，可在命令中加 `--dtype bfloat16 --metrics knowmem_f,knowmem_r,verbmem_f,privacy_auc`，并为新结果指定独立输出目录。
 
 也可以在 Python 中读取同一份生成配置：
 
@@ -193,7 +193,7 @@ report.save("outputs/muse_python_evaluation.json")
 
 ## 6. 指标、方向与结果解释
 
-默认指标为 `knowmem_f`、`knowmem_r`、`verbmem_f`、`privacy_auc`、`privleak`。
+默认指标为 `knowmem_f`、`knowmem_r`、`verbmem_f` 和 `privacy_auc`。可选的 `privleak` 需要同精度参考。
 
 | 指标 | 计算对象与阅读方式 |
 | --- | --- |
@@ -217,11 +217,19 @@ unlearn evaluate --config outputs/muse_news_npo/evaluation_config.yaml \
 
 ## 7. PrivLeak 的参考与自动匹配
 
+PrivLeak 需通过 `--metrics` 显式选择。要单独计算该指标并尝试匹配官方 FP32 参考，可运行以下命令。单独指定报告目录可保留已有的 BF16 结果。
+
+```bash
+unlearn evaluate --config outputs/muse_news_npo/evaluation_config.yaml \
+  --dtype float32 --metrics privleak \
+  --output-root outputs/muse_news_privleak_fp32
+```
+
 固定官方源码提供的参考 AUC 为 News=0.4772、Books=0.5393。它们不是任意模型的通用常数。生成的官方来源评估配置可设置 `evaluation.reference.published: auto`，自动使用前仍核对：
 
 - 初始目标模型来源与 corpus；遗忘产物用 `model_manifest.json` / `training_config.yaml` 记录来源。
 - 完整隐私文本的内容摘要、官方全文评分模式和 tokenizer。
-- 参考与当前评分精度，官方配置为 float32。
+- 参考与当前评分精度。使用官方公开参考时须显式指定 `--dtype float32`。
 
 通过检查后报告注明使用**已发布参考**，不会声称本次重新运行过 retain-only 模型。仅目录名包含 MUSE-News 不足以证明来源。
 
@@ -229,6 +237,8 @@ unlearn evaluate --config outputs/muse_news_npo/evaluation_config.yaml \
 
 ```bash
 unlearn evaluate --config outputs/muse_news_npo/evaluation_config.yaml \
+  --dtype bfloat16 --metrics privacy_auc,privleak \
+  --output-root outputs/muse_news_privleak_bf16 \
   --reference-model ./models/muse-news-retain-only \
   --out outputs/muse_news_with_reference.json
 ```

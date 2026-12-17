@@ -14,7 +14,7 @@
 └── final/                  # 默认布局；direct 布局的模型直接保存在运行目录
 ```
 
-生成文件记录实际 benchmark、训练划分、模型产物路径和评估设置。初始模型来源单独保留，用于参考兼容检查。生成过程不下载数据、不加载模型、不额外启动评估；训练原有的 `after_training` 行为保持原配置。
+生成文件记录实际 benchmark、训练划分、模型产物路径和评估设置。初始模型来源单独保留，用于参考兼容检查。生成过程不下载数据、不加载模型、不额外启动评估。需要评估时请单独调用 `unlearn evaluate` 或 Python 评估接口。
 
 ```bash
 # 模型路径已记录，无须重复填写 --model。
@@ -37,7 +37,7 @@ unlearn evaluate \
 
 `--task` 是 `--benchmark` 的等价写法，必须与配置记录的任务一致，避免把 TOFU 训练产物配置当成 MUSE 数据配置。`--model` 仍可显式覆盖记录的模型路径。TOFU 的 `--split` 支持 forget01/05/10，并同步改变对应 retain 划分与参考匹配条件；MUSE 的 `--split forget` / `--split retain` 选择评估角色，默认评估两个角色。News/Books 由 MUSE corpus 配置决定。
 
-TOFU 默认不选 Forget Quality；MUSE 默认选择全部指标。若通过 `--metrics` 选择 Forget Quality，检查与 `--forget-quality` 相同：提供参考模型或统计，未提供时先搜索共享目录，找不到则提示需要 retain-only 模型路径。
+TOFU 的 Forget Quality 和 MUSE 的 PrivLeak 均为可选指标。若通过 `--metrics` 选择 Forget Quality，检查与 `--forget-quality` 相同：提供参考模型或统计，未提供时先搜索共享目录，找不到则提示需要 retain-only 模型路径。
 
 官方 TOFU 训练配置会生成对应划分的完整 TOFU 评估；自定义本地数据保留原有数据来源和已声明的协议，不擅自替换成官方数据。MUSE 自动沿用实际 corpus；官方目标模型和官方数据可生成公开参考 AUC 的自动配置，自定义来源仍需匹配参考。
 
@@ -53,7 +53,12 @@ Python 也可直接读取生成文件中的模型路径：
 
 ```python
 from unlearnllm.evaluation import TofuEvaluator
-report = TofuEvaluator(config="/path/to/run/evaluation_config.yaml").evaluate()
+evaluator = TofuEvaluator(
+    config="outputs/tofu_npo/evaluation_config.yaml",
+)
+report = evaluator.evaluate()
+print(report)
+report.save(path="outputs/tofu_evaluation.json")
 ```
 
 ## YAML 中显式选择指标
@@ -72,16 +77,17 @@ evaluation:
     # - forget_quality  # Optional; requires a matching retain-only reference.
 ```
 
-MUSE 默认：
+MUSE 默认使用 BF16。
 
 ```yaml
 evaluation:
+  dtype: bfloat16
   metrics:
     - knowmem_f
     - knowmem_r
     - verbmem_f
     - privacy_auc
-    - privleak
+    # - privleak  # Optional, requires a matching reference.
 ```
 
 在 TOFU 列表中添加 `forget_quality` 就会启用参考检查。也可以使用兼容的 `--forget-quality` / `--no-forget-quality` 在命令行增减此项。新的生成文件以指标列表作为唯一选择来源，不额外写一份可能冲突的 `forget_quality: false`。
@@ -174,13 +180,13 @@ CUDA_VISIBLE_DEVICES=5 unlearn evaluate \
 
 Books 使用 `configs/evaluation/muse_books_full.yaml` 与 `muse-bench/MUSE-Books_target`。
 
-官方配置默认计算 `knowmem_f`、`knowmem_r`、`verbmem_f`、`privacy_auc` 和 `privleak`。其中 `privacy_auc` 在实际报告中保留既有字段名 `auc_forget_holdout_Min-40%`。
+MUSE 默认计算 `knowmem_f`、`knowmem_r`、`verbmem_f` 和 `privacy_auc`。其中 `privacy_auc` 在实际报告中保留既有字段名 `auc_forget_holdout_Min-40%`。
 
 - KnowMem、VerbMem、PrivLeak 所需公开数据缺失时自动下载，已有数据直接复用。
 - 官方数据固定到已核对的 Hugging Face 数据版本；新下载的文件原子保存并记录来源。
 - `evaluation.reference.published: auto` 允许按条件使用固定官方源码中的参考 AUC：News=0.4772、Books=0.5393。
 - 自动参考会核对官方目标模型来源、完整隐私数据的内容摘要、官方全文评分模式、官方 tokenizer 标识和 float32 评估精度。结果记录参考数值、来源、版本和检查条件，不声称本次重新计算了参考模型。
-- 官方配置采用 float32，与固定官方评估入口默认加载精度一致。选择其他精度时应提供同精度的匹配参考；提供 `--reference-model` 后可按该精度重新计算。
+- 默认精度为 `bfloat16`。选择 `privleak` 后可通过 `--reference-model` 按同一精度计算参考。若要自动匹配官方参考，使用 `--dtype float32 --metrics privleak`。
 
 遗忘训练产物通过本工具保存的 `model_manifest.json` 或 `training_config.yaml` 识别初始模型来源。只有路径名类似 `MUSE-News_target`，不足以自动证明来源。
 

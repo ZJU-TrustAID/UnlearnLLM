@@ -231,6 +231,9 @@ def main(argv=None) -> int:
         if os.environ.get("UNLEARNING_ONLINE_PROGRESS") != "1":
             training_result = result.get("training", result)
             print("Training complete\nModel artifacts: " + str(training_result["model_path"]), flush=True)
+            evaluation_path = Path(experiment.spec.output_dir) / "evaluation_config.yaml"
+            if evaluation_path.is_file():
+                print("Evaluation config: " + str(evaluation_path), flush=True)
         return 0
 
     if args.retrain and args.overwrite:

@@ -78,7 +78,7 @@ def build_evaluation_config(spec, model_path):
         official_model = str(raw['model']['name_or_path']) == f'muse-bench/MUSE-{corpus.title()}_target'
         if official_model and official_data:
             evaluation.setdefault('tokenizer', 'meta-llama/Llama-2-7b-hf')
-            evaluation.setdefault('dtype', 'float32')
+            evaluation.setdefault('dtype', 'bfloat16')
             reference.setdefault('published', 'auto')
     if benchmark in {'tofu','muse'}:
         from .catalog import metric_selection

@@ -241,3 +241,32 @@ def test_shipped_evaluation_presets_resolve_without_model_loading(name):
     else:
         assert entries[0][3].published_reference
         assert entries[0][3].auto_download
+
+
+@pytest.mark.parametrize('corpus', ['news', 'books'])
+def test_muse_bfloat16_presets_and_explicit_privleak(corpus, tmp_path):
+    from unlearnllm import load_experiment
+    from unlearnllm.evaluation.config_export import build_evaluation_config
+
+    root = Path(__file__).parents[1]
+    expected = ['knowmem_f', 'knowmem_r', 'verbmem_f', 'privacy_auc']
+    assert metric_selection('muse') == expected
+    paths = [f'configs/evaluation/muse_{corpus}_full.yaml',
+             f'examples/benchmarks/muse_{corpus}_npo.yaml']
+    if corpus == 'news':
+        paths.append('configs/experiments/muse_npo.yaml')
+    for path in paths:
+        spec = load_experiment(root / path, collision='overwrite')
+        evaluation = spec.raw['evaluation']
+        assert (evaluation.get('dtype') or spec.raw['model']['dtype']) == 'bfloat16'
+        assert evaluation['metrics'] == expected
+        assert not evaluator_specs(spec)[0][3].compute_privleak
+        exported = build_evaluation_config(spec, tmp_path / 'final')['evaluation']
+        assert exported['dtype'] == 'bfloat16'
+        assert exported['metrics'] == expected
+
+        evaluation.update(dtype='float32', metrics=expected + ['privleak'])
+        evaluator = evaluator_specs(spec)[0][3]
+        assert evaluator.compute_privleak and evaluator.published_reference
+        exported = build_evaluation_config(spec, tmp_path / 'final')['evaluation']
+        assert exported['dtype'] == 'float32' and 'privleak' in exported['metrics']

@@ -157,7 +157,7 @@ direct 布局的模型文件和训练配置直接保存在 `output.root`。LoRA 
 unlearn evaluate --config outputs/my_experiment/evaluation_config.yaml
 ```
 
-生成评估配置不自动执行评估。原有显式 `after_training` 配置仍按其设置执行；MUSE NPO 示例默认在训练后评估。评估指标、参考条件和显存按 [TOFU](benchmarks/tofu.md)、[MUSE](benchmarks/muse.md)说明处理；评估当前单设备加载，不继承网页训练多卡选择。
+训练仅生成评估配置，即使旧 YAML 指定 `after_training: true` 也不会执行评估。需要时请单独运行 `unlearn evaluate`。评估指标、参考条件和显存按 [TOFU](benchmarks/tofu.md)、[MUSE](benchmarks/muse.md)说明处理；评估当前单设备加载，不继承网页训练多卡选择。
 
 已有旧结果可补生成：
 

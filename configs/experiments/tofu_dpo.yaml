@@ -40,7 +40,7 @@ training:
 
 evaluation:
   enabled: true
-  after_training: true
+  after_training: false
 
 output:
   root: ../../outputs
