@@ -31,13 +31,6 @@ UPDATE_SCRIPT = ROOT / "scripts" / "one_click_update.py"
 REPORT_URL = "https://trustllm.trustaid.net/api/toolkit/updates/"
 
 
-def _loopback_origin_ok(origin: str, host: str) -> bool:
-    if not origin or release_metadata.trusted_origin(origin):
-        return True
-    parsed = urlsplit(origin)
-    return parsed.scheme in ("http", "https") and parsed.hostname in {"127.0.0.1", "localhost"}
-
-
 def _run_one_click_update(install_id: str) -> dict:
     if not UPDATE_SCRIPT.is_file():
         return {"ok": False, "error": "UPDATER_MISSING", "message": "缺少 scripts/one_click_update.py"}
@@ -288,7 +281,7 @@ class Handler(BaseHTTPRequestHandler):
                 if self.headers.get("X-TrustLLM-Update") != "1":
                     self.send_json({"error": "请从工具包页面发起更新"}, 403)
                     return
-                if not _loopback_origin_ok(self.headers.get("Origin", ""), self.headers.get("Host", "")):
+                if not release_metadata.update_origin_ok(self.headers.get("Origin"), self.headers.get("Host")):
                     self.send_json({"error": "不接受跨站更新请求"}, 403)
                     return
                 if MANAGER.status().get("status") in {"running", "stopping"}:

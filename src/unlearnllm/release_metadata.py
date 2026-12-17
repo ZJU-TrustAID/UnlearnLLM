@@ -1,4 +1,5 @@
 """Backend-only TrustLLM release metadata client. No browser credentials forwarded."""
+from ipaddress import IPv4Address, IPv4Network
 import json
 import os
 import re
@@ -12,9 +13,45 @@ SITE = "https://trustllm.trustaid.net"
 PATHS = ("/api/check-update", "/api/changelog")
 
 
+_LAN_NETWORKS = tuple(IPv4Network(cidr) for cidr in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"))
+
+
 def trusted_origin(origin):
     allowed = os.environ.get("TRUSTLLM_UPDATE_ORIGINS", "").split(",")
     return bool(origin and origin in [value.strip().rstrip("/") for value in allowed])
+
+
+def lan_authority(host, scheme="http"):
+    """Normalize an RFC 1918 IPv4 host and its optional default port."""
+    if scheme not in ("http", "https") or not host:
+        return None
+    address, sep, port = host.partition(":")
+    try:
+        ip = IPv4Address(address)
+    except ValueError:
+        return None
+    if not any(ip in network for network in _LAN_NETWORKS):
+        return None
+    if sep and (not re.fullmatch(r"[0-9]{1,5}", port) or not 1 <= int(port) <= 65535):
+        return None
+    default = "443" if scheme == "https" else "80"
+    return address if not sep or port == default else host
+
+
+def update_origin_ok(origin, host, scheme="http"):
+    """Keep loopback and configured exceptions, require same origin on LAN."""
+    if not origin or trusted_origin(origin):
+        return True
+    try:
+        parsed = urlsplit(origin)
+        if parsed.scheme not in ("http", "https") or parsed.username is not None:
+            return False
+        if parsed.hostname in ("127.0.0.1", "localhost"):
+            return True
+    except ValueError:
+        return False
+    target = lan_authority(host, scheme)
+    return bool(target and origin == f"{scheme}://{target}")
 
 
 def metadata(path, query, base=""):
