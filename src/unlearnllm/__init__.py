@@ -111,5 +111,6 @@ __all__ = [
 
 __version__ = "0.1.2"
 
+from .yaml_config import Config
 from .unlearner import Unlearner, TrainingResult, TrainingCancelled
-__all__ += ["Unlearner", "TrainingResult", "TrainingCancelled"]
+__all__ += ["Config", "Unlearner", "TrainingResult", "TrainingCancelled"]

@@ -1,7 +1,6 @@
-"""Run from the toolkit root: python examples/methods/train_rmu.py"""
 from pathlib import Path
-from unlearnllm import Unlearner
-from unlearnllm.losses import RMULossConfig
+
+from unlearnllm import Config, Unlearner
 
 
 def show_log(event):
@@ -9,18 +8,19 @@ def show_log(event):
 
 
 def main():
-    unlearner = Unlearner(
-        config=Path(__file__).with_name('rmu.yaml'),
-        forget_loss=RMULossConfig(layers=[5, 6, 7], steering_coeff=1.0, weight=1.0, retain_weight=1.0),
-        output_dir='outputs/python_rmu',
+    config = Config(
+        yaml_path=Path(__file__).with_name("rmu.yaml"),
+        forget_loss={"steering_coeff": 1.0},
+        output_dir="outputs/python_rmu",
     )
-
+    unlearner = Unlearner(config=config)
     try:
         result = unlearner.train(on_event=show_log)
-        print(result)
+        print(result.model_path)
+        return result
     finally:
         unlearner.close()
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()

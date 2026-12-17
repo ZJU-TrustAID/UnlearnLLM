@@ -13,6 +13,7 @@ import threading
 _PROCESS_TYPE = subprocess.Popen
 
 from .paths import SOURCE_ROOT
+from .yaml_config import Config
 from .public_config import UNSET, PUBLIC_FIELDS, model_mapping, method_name
 from .loss_configs import loss_config, RMULossConfig
 
@@ -42,11 +43,14 @@ class Unlearner:
         from .config import load_yaml
         from .paths import config_paths, local_path
         caller = Path.cwd()
-        if isinstance(config,(str,Path)):
+        if isinstance(config, Config):
+            self.config_path = config.yaml_path
+            raw = config.to_dict()
+        elif isinstance(config,(str,Path)):
             self.config_path=Path(config).expanduser().resolve();raw=load_yaml(self.config_path)
         elif config is None or isinstance(config,dict):
             self.config_path=Path.cwd()/'<memory>';raw=deepcopy(config or {})
-        else:raise TypeError('config must be a YAML path or mapping')
+        else:raise TypeError('config must be a Config, YAML path or mapping')
         unknown=set(parameters)-PUBLIC_FIELDS-{'update','evaluation','reference_model'}
         if unknown:raise TypeError('Unknown Unlearner parameters: '+', '.join(sorted(unknown)))
         if model is not UNSET:

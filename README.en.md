@@ -108,30 +108,33 @@ Training CLI options do not override learning rate or model settings. Existing o
 
 ### Python API
 
-Load YAML and override algorithm settings with loss configuration objects:
+Use `Config(yaml_path="examples/methods/npo.yaml")` to load the YAML unchanged. Pass only the fields you want to override in the same call.
 
 ```python
-from unlearnllm import Unlearner
-from unlearnllm.losses import NPOLossConfig, KLLossConfig
+from unlearnllm import Config, Unlearner
 
 
 def show_log(event):
     print(event["line"], flush=True)
 
 
-unlearner = Unlearner(
-    config="examples/methods/npo.yaml",
-    forget_loss=NPOLossConfig(beta=0.1, weight=1.0),
-    retain_loss=KLLossConfig(temperature=1.0, weight=1.0),
+config = Config(
+    yaml_path="examples/methods/npo.yaml",
+    forget_loss={"beta": 0.2},
+    retain_loss={"weight": 0.5},
+    learning_rate=1e-5,
+    epochs=3,
+    gpus=[0],
     output_dir="outputs/python_npo",
 )
 
+unlearner = Unlearner(config=config)
 result = unlearner.train(on_event=show_log)
 print(result.model_path)
 unlearner.close()
 ```
 
-Explicit Python arguments override YAML, followed by method defaults. A loss object replaces its entire loss group. Omitted retain settings inherit YAML; explicit `retain_loss=None` disables the term. Model, benchmark, learning rate, and runtime settings can also be supplied directly. See [common training options](docs/training-options.md#5-python-配置及优先级).
+The YAML still selects NPO and KL. These overrides change beta and the retain weight while keeping the original KL temperature. Use `retain_loss=None` to disable retention. See [configuration precedence](docs/training-options.md#5-python-配置及优先级).
 
 Each method has an argument-free script. Edit the code and run it directly:
 

@@ -98,31 +98,35 @@ update:
 
 ## 5. Python 配置及优先级
 
-以 [NPO 无参脚本](../examples/methods/train_npo.py)为例：
+`Config(yaml_path=...)` 读取 YAML 后逐层合并字典。只修改指定的键，列表和标量整体替换，显式的 `0`、`False`、`None` 和空列表都会保留。修改仅在内存中生效。YAML 中的相对路径以 YAML 文件所在目录为基准，Python 传入的路径以创建 `Config` 时的工作目录为基准。用 `config.to_dict()` 查看合并后的副本，创建训练器时再校验并补全默认值。
+
+以下示例读取 [NPO 配置](../examples/methods/npo.yaml)，调整遗忘强度与保留权重。
 
 ```python
-from unlearnllm import Unlearner
-from unlearnllm.losses import NPOLossConfig, KLLossConfig
+from unlearnllm import Config, Unlearner
 
 
 def show_log(event):
     print(event["line"], flush=True)
 
 
-unlearner = Unlearner(
-    config="examples/methods/npo.yaml",
+config = Config(
+    yaml_path="examples/methods/npo.yaml",
+    forget_loss={"beta": 0.2},
+    retain_loss={"weight": 0.5},
     learning_rate=1e-5,
-    forget_loss=NPOLossConfig(beta=0.1, weight=1.0),
-    retain_loss=KLLossConfig(temperature=1.0, weight=2.0),
-    output_dir="outputs/python_npo_override",
+    epochs=3,
+    gpus=[0],
+    output_dir="outputs/python_npo",
 )
 
+unlearner = Unlearner(config=config)
 result = unlearner.train(on_event=show_log)
 print(result.model_path)
 unlearner.close()
 ```
 
-显式 Python 参数 > YAML > 方法默认值。loss 对象整体替换对应组；对象未填写的字段采用对象默认值。省略 `retain_loss` 会继承，显式 `None` 会关闭。0、False 等显式值不因真假判断被忽略。顶层 `retain_weight` 是最终保留权重覆盖，不与嵌套值相乘。
+显式 Python 参数 > YAML > 方法默认值。直接传给 `Unlearner` 的 loss 对象整体替换对应组；对象未填写的字段采用对象默认值。省略 `retain_loss` 会继承，显式 `None` 会关闭。0、False 等显式值不因真假判断被忽略。顶层 `retain_weight` 是最终保留权重覆盖，不与嵌套值相乘。
 
 各方法均有独立 `examples/methods/train_<method>.py`，直接修改代码后运行，不传 `--task`。可用 `unlearner.config` 查看生效配置，用 `save_config(path)` 保存；训练开始前仍应核对输出目录和模型资源。
 

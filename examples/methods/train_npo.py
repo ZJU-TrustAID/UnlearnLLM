@@ -1,7 +1,6 @@
-"""Run from the toolkit root: python examples/methods/train_npo.py"""
 from pathlib import Path
-from unlearnllm import Unlearner
-from unlearnllm.losses import NPOLossConfig, KLLossConfig
+
+from unlearnllm import Config, Unlearner
 
 
 def show_log(event):
@@ -9,19 +8,19 @@ def show_log(event):
 
 
 def main():
-    unlearner = Unlearner(
-        config=Path(__file__).with_name('npo.yaml'),
-        forget_loss=NPOLossConfig(beta=0.1, weight=1.0),
-        retain_loss=KLLossConfig(temperature=1.0, weight=1.0),
-        output_dir='outputs/python_npo',
+    config = Config(
+        yaml_path=Path(__file__).with_name("npo.yaml"),
+        forget_loss={"beta": 0.1},
+        output_dir="outputs/python_npo",
     )
-
+    unlearner = Unlearner(config=config)
     try:
         result = unlearner.train(on_event=show_log)
-        print(result)
+        print(result.model_path)
+        return result
     finally:
         unlearner.close()
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()

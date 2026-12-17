@@ -56,6 +56,34 @@ output_dir: outputs/npo_example
 
 ## 3. Python 代码调用
 
+### 从 YAML 加载并逐项覆盖
+
+```python
+from unlearnllm import Config, Unlearner
+
+
+def show_log(event):
+    print(event["line"], flush=True)
+
+
+config = Config(
+    yaml_path="examples/methods/npo.yaml",
+    forget_loss={"beta": 0.2},
+    retain_loss={"weight": 0.5},
+    learning_rate=1e-5,
+    epochs=3,
+    gpus=[0],
+    output_dir="outputs/python_npo",
+)
+
+unlearner = Unlearner(config=config)
+result = unlearner.train(on_event=show_log)
+print(result.model_path)
+unlearner.close()
+```
+
+### 直接传入损失对象
+
 ```python
 from unlearnllm import Unlearner
 from unlearnllm.losses import NPOLossConfig, CELossConfig

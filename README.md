@@ -110,30 +110,33 @@ unlearn train \
 
 ### Python 接口调用
 
-可以读取 YAML，也可以通过 loss 对象配置算法参数：
+使用 `Config(yaml_path="examples/methods/npo.yaml")` 可直接沿用 YAML 配置。需要调整参数时，在同一次调用中写出要修改的字段。
 
 ```python
-from unlearnllm import Unlearner
-from unlearnllm.losses import NPOLossConfig, KLLossConfig
+from unlearnllm import Config, Unlearner
 
 
 def show_log(event):
     print(event["line"], flush=True)
 
 
-unlearner = Unlearner(
-    config="examples/methods/npo.yaml",
-    forget_loss=NPOLossConfig(beta=0.1, weight=1.0),
-    retain_loss=KLLossConfig(temperature=1.0, weight=1.0),
+config = Config(
+    yaml_path="examples/methods/npo.yaml",
+    forget_loss={"beta": 0.2},
+    retain_loss={"weight": 0.5},
+    learning_rate=1e-5,
+    epochs=3,
+    gpus=[0],
     output_dir="outputs/python_npo",
 )
 
+unlearner = Unlearner(config=config)
 result = unlearner.train(on_event=show_log)
 print(result.model_path)
 unlearner.close()
 ```
 
-Python 显式参数优先于 YAML，再补方法默认值。loss 对象整体替换相应损失组；未指定沿用 YAML，显式 `retain_loss=None` 禁用保留项。模型、benchmark、学习率和其他运行参数也可直接传入 `Unlearner`，完整规则见[通用训练配置](docs/training-options.md#5-python-配置及优先级)。
+遗忘损失仍为 NPO，保留损失仍为 KL。这里仅调整两项损失的 `beta` 和 `weight`，KL 温度沿用 YAML。显式传入 `retain_loss=None` 可关闭保留项。详见[配置优先级](docs/training-options.md#5-python-配置及优先级)。
 
 各方法都有无需运行参数的脚本，直接修改代码后执行：
 

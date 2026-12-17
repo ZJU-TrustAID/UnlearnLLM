@@ -114,13 +114,12 @@ unlearn train --config examples/methods/dpo.yaml
 
 ## 5. 等价 Python 配置
 
-下面直接实例化 loss 对象，公共模型/数据/训练设置复用同一份 YAML。显式对象整体覆盖对应 YAML 损失组；Python 使用独立输出目录。无需给脚本传运行参数：
+示例从脚本同目录下的 `dpo.yaml` 加载配置。可在 `Config` 中单独修改参数，其余字段沿用 YAML。
 
 ```python
-"""Run from the toolkit root: python examples/methods/train_dpo.py"""
 from pathlib import Path
-from unlearnllm import Unlearner
-from unlearnllm.losses import DPOLossConfig, CELossConfig
+
+from unlearnllm import Config, Unlearner
 
 
 def show_log(event):
@@ -128,19 +127,21 @@ def show_log(event):
 
 
 def main():
-    unlearner = Unlearner(
-        config=Path(__file__).with_name('dpo.yaml'),
-        forget_loss=DPOLossConfig(beta=0.1, chosen_path=str(Path(__file__).resolve().parents[1] / 'data/refusals.jsonl'), weight=1.0),
-        retain_loss=CELossConfig(weight=1.0),
-        output_dir='outputs/python_dpo',
+    config = Config(
+        yaml_path=Path(__file__).with_name("dpo.yaml"),
+        forget_loss={"beta": 0.1},
+        output_dir="outputs/python_dpo",
     )
+    unlearner = Unlearner(config=config)
+    try:
+        result = unlearner.train(on_event=show_log)
+        print(result.model_path)
+        return result
+    finally:
+        unlearner.close()
 
-    result = unlearner.train(on_event=show_log)
-    print(result)
-    unlearner.close()
 
-
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()
 ```
 
