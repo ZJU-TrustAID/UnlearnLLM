@@ -20,6 +20,7 @@ window.UI_TEXT.zh = Object.assign(window.UI_TEXT.zh || {}, {
   "ui.phase": "[阶段]",
   "ui.connection.lost.retrying": "连接中断，正在重试：",
   "ui.configuration.valid.you.can.start.training": "配置校验通过，可以启动训练。",
+  "ui.configuration.validation.failed": "配置校验失败",
   "ui.this.method.does.not.support.muse.raw.text": "MUSE 原始文本不支持此方法",
   "ui.local.checkpoint.enter.a.path.or.select.from.the.list": "本地 checkpoint（可手动输入或从列表选择）",
   "ui.hugging.face.model.id": "Hugging Face 模型 ID",

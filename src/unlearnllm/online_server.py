@@ -22,7 +22,7 @@ from . import __version__
 from .lang import tr, request_lang, request_context, current_lang, lang_env, env_lang
 from .config import load_experiment
 from .paths import PACKAGE_ROOT, PROJECT_ROOT as ROOT, SOURCE_ROOT
-from .training_config import build_training_config
+from .training_config import build_training_config, model_checks, require_local_model
 from .docs_server import build_catalog, source_files, STATIC_ROOT as DOCS_STATIC
 
 
@@ -98,17 +98,20 @@ class TrainingManager:
         path.write_text(yaml.safe_dump(config, allow_unicode=True, sort_keys=False), encoding="utf-8")
         from .validation import validate_experiment
 
-        validate_experiment(load_experiment(path), check_data=False)
-        return {"valid": True, "config_path": str(path)}
+        spec = load_experiment(path)
+        validate_experiment(spec, check_data=False)
+        checks = model_checks(spec.raw['model'])
+        return {"valid": all(check['ok'] for check in checks), "checks": checks, "config_path": str(path)}
 
     def start(self, payload):
         with self.lock:
             if self.job and self.job.get("status") in {"running", "stopping"}:
                 raise ValueError(tr("training.already_running"))
         job_id = uuid.uuid4().hex[:10]
+        config = build_training_config(payload, job_id)
+        require_local_model(config['model'])
         run_dir = ROOT / ".runs" / job_id
         run_dir.mkdir(parents=True, exist_ok=True)
-        config = build_training_config(payload, job_id)
         config_path = run_dir / "training.yaml"
         config_path.write_text(yaml.safe_dump(config, allow_unicode=True, sort_keys=False), encoding="utf-8")
         spec = load_experiment(config_path)

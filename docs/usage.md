@@ -11,7 +11,7 @@ conda activate unlearnllm
 
 CLI 和 Python API 直接加载本地路径。使用 Hugging Face ID 时，模型和独立分词器默认使用 HF 缓存。显式指定 `model.local_dir` 只影响模型权重的下载位置。
 
-Web 和 Hub 在训练及随后的评估中优先复用共享 `models/` 下的模型和独立分词器。可用 `TRUSTLLM_MODELS_ROOT` 指定共享目录。分词器可以单独存放，无需同目录下的模型权重。详见 [MUSE 下载与复用](benchmarks/muse.md)。
+Web 和 Hub 训练优先复用共享 `models/` 下的模型，可用 `TRUSTLLM_MODELS_ROOT` 指定共享目录。使用官方 MUSE 目标模型的 Hugging Face ID 时，训练会将分词器补到模型目录，方便后续直接选择本地路径。详见 [MUSE 下载与复用](benchmarks/muse.md)。
 
 `gpus` 对应物理可见卡列表；空列表继承进程 `CUDA_VISIBLE_DEVICES`。选择多卡时可在 model 中设置 `device_map: auto`；模型分配不等于分布式训练。使用与数据集相匹配的已学习过相关数据的 checkpoint，才能讨论遗忘效果。
 

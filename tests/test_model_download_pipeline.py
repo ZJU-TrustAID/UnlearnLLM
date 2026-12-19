@@ -36,6 +36,39 @@ def test_web_hf_training_and_adapter_reload_use_download_directory(local_experim
     assert tokenizer is not None
 
 
+def test_muse_web_download_and_reuse_in_one_directory(local_experiment, tmp_path, monkeypatch):
+    from unlearnllm import resolve_experiment
+    from unlearnllm.engine.huggingface import HuggingFaceModelFactory
+    from unlearnllm.model_paths import shared_tokenizers
+
+    config, model, tokenizer, _ = local_experiment
+    repo = 'muse-bench/MUSE-Books_target'
+    directory = tmp_path / 'models' / repo
+    config['model'].update(source='huggingface', name_or_path=repo, local_dir=str(directory))
+    spec = resolve_experiment(config)
+    downloads = []
+
+    def download(repo_id, local_dir, **options):
+        assert Path(local_dir) == directory
+        downloads.append(repo_id)
+        if repo_id == repo:
+            model.save_pretrained(local_dir)
+        else:
+            assert 'config.json' not in options['allow_patterns']
+            tokenizer.save_pretrained(local_dir)
+        return local_dir
+
+    monkeypatch.setenv('TRUSTLLM_MODELS_ROOT', str(tmp_path / 'models'))
+    monkeypatch.setattr('huggingface_hub.snapshot_download', download)
+    with shared_tokenizers():
+        factory = HuggingFaceModelFactory()
+        factory.load(spec)
+        factory.load(spec)
+        (directory / 'tokenizer_config.json').unlink()
+        factory.load(spec)
+    assert downloads == ['meta-llama/Llama-2-7b-hf', repo, 'meta-llama/Llama-2-7b-hf']
+
+
 def test_muse_weights_and_separate_tokenizer_load_offline(local_experiment, tmp_path, monkeypatch):
     from unlearnllm import resolve_experiment
     from unlearnllm.engine.huggingface import HuggingFaceModelFactory
@@ -61,4 +94,8 @@ def test_muse_weights_and_separate_tokenizer_load_offline(local_experiment, tmp_
         _, eval_tokenizer = load_model(repo, device='cpu', local_dir=weights,
                                        tokenizer_source=spec.raw['evaluation']['tokenizer'])
     assert bundle.tokenizer.get_vocab() == eval_tokenizer.get_vocab() == tokenizer.get_vocab()
-    assert not (weights / 'tokenizer.json').exists()
+    assert (weights / 'tokenizer.json').is_file()
+    config['model'].update(source='local', name_or_path=str(weights))
+    config['model'].pop('local_dir')
+    local = HuggingFaceModelFactory().load(resolve_experiment(config))
+    assert local.tokenizer.get_vocab() == tokenizer.get_vocab()

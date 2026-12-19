@@ -35,6 +35,13 @@
   "validation.retain_loss": "retain_loss 必须是 ce、kl 或 none",
   "validation.lora": "lora 必须是布尔值",
   "validation.hf_model": "Hugging Face 模型 ID 必须使用 org/model 格式",
+  "validation.repo_format": "仓库 ID 格式正确：{repo}",
+  "validation.snapshot_local": "已找到本地副本，将直接使用：{path}",
+  "validation.snapshot_pending": "未找到本地副本，首次训练时将尝试下载到：{path}",
+  "validation.snapshot_partial": "本地副本不完整，训练时将尝试补齐：{path}",
+  "validation.directory_missing": "本地模型路径不存在或不是目录：{path}",
+  "validation.directory_exists": "本地模型目录存在：{path}",
+  "validation.file_missing": "缺少文件：{file}",
   "validation.muse_qa": "MUSE 原始文本支持 GA、NPO、SimNPO、ME 和 RMU；DPO/IDK 需要问答数据",
   "validation.chapter": "需要 unlearning 第 5-1 章的 YAML（兼容旧版 4-1）",
   "validation.base_model": "遗忘训练需要本地模型路径或 Hugging Face 仓库"

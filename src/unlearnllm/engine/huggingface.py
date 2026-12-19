@@ -40,7 +40,7 @@ class HuggingFaceModelFactory:
         # Check access to a separately hosted tokenizer before fetching weights.
         tokenizer = None
         if config.get("tokenizer"):
-            tokenizer_path = resolve_tokenizer(config["tokenizer"], config.get("tokenizer_revision"))
+            tokenizer_path = resolve_tokenizer(config["tokenizer"], config.get("tokenizer_revision"), model=config)
             tokenizer = AutoTokenizer.from_pretrained(tokenizer_path)
         path = resolve_model_path(path, config.get("revision"), source=config.get("source"),
                                   local_dir=config.get("local_dir"), require_tokenizer=tokenizer is None)

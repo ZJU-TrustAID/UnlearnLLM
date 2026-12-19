@@ -58,6 +58,8 @@ h3 { color:var(--deep-2); font-size:13px; font-weight:600; margin:0 0 10px; }
 .connection { color:var(--muted); font-size:12px; margin-top:8px; }
 .action-message { color:var(--green); font-size:12px; overflow-wrap:anywhere; }
 .action-message:not(:empty) { margin-top:8px; }
+.action-message span { display:block; margin-top:4px; color:var(--green); }
+.action-message.check-failed,.action-message .check-failed { color:var(--red); }
 .error { padding:10px 12px; margin-top:10px; border-radius:6px; background:#fbe9e5; color:var(--red); font-size:13px; overflow-wrap:anywhere; }
 .reference-card a { display:flex; align-items:center; justify-content:space-between; font-size:12px; text-decoration:none; }
 .reference-card a:hover { text-decoration:underline; }

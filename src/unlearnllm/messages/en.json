@@ -35,6 +35,13 @@
   "validation.retain_loss": "retain_loss must be ce, kl or none",
   "validation.lora": "lora must be a boolean",
   "validation.hf_model": "Hugging Face model must use org/model format",
+  "validation.repo_format": "Valid repository ID format: {repo}",
+  "validation.snapshot_local": "Will use the local copy at {path}",
+  "validation.snapshot_pending": "No local copy. The first training run will attempt to download to {path}",
+  "validation.snapshot_partial": "Incomplete local copy. Training will try to fill in missing files at {path}",
+  "validation.directory_missing": "Local model path does not exist or is not a directory: {path}",
+  "validation.directory_exists": "Local model directory exists: {path}",
+  "validation.file_missing": "Missing file: {file}",
   "validation.muse_qa": "MUSE raw text supports GA, NPO, SimNPO, ME and RMU; DPO/IDK require question/answer data",
   "validation.chapter": "Expected the unlearning chapter 5-1 YAML (legacy 4-1 is also accepted)",
   "validation.base_model": "Unlearning training requires a local model path or Hugging Face repo"

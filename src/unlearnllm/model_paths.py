@@ -10,8 +10,17 @@ import hashlib
 import os
 from pathlib import Path
 import re
+import shutil
+from tempfile import TemporaryDirectory
 from .paths import PROJECT_ROOT as ROOT
 from .model_snapshot import find_local_snapshot, is_complete_tokenizer, snapshot_candidates
+
+MUSE_TARGETS = ("muse-bench/MUSE-News_target", "muse-bench/MUSE-Books_target")
+MUSE_TOKENIZER = "meta-llama/Llama-2-7b-hf"
+TOKENIZER_FILES = (
+    "tokenizer_config.json", "tokenizer.json", "tokenizer.model", "special_tokens_map.json",
+    "added_tokens.json", "vocab.json", "vocab.txt", "merges.txt", "spiece.model", "chat_template.jinja",
+)
 
 
 def default_models_root(root=None):
@@ -72,7 +81,29 @@ def shared_tokenizers():
         _shared_tokenizers.reset(token)
 
 
-def resolve_tokenizer(source, revision=None):
+def web_model_location(model):
+    destination = Path(model["local_dir"]).resolve()
+    separate = bool(model.get("tokenizer"))
+    snapshot = find_local_snapshot(model["name_or_path"], destination, model.get("revision"),
+                                   require_tokenizer=not separate)
+    if snapshot is None:
+        return destination, False
+    return snapshot, not separate or is_complete_tokenizer(snapshot)
+
+
+def _copy_tokenizer(source, destination):
+    destination.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=destination) as temporary:
+        for name in TOKENIZER_FILES:
+            if (source / name).is_file():
+                shutil.copyfile(source / name, Path(temporary) / name)
+        for path in Path(temporary).iterdir():
+            path.replace(destination / path.name)
+    if not is_complete_tokenizer(destination):
+        raise ValueError(f"Incomplete tokenizer files in {destination}")
+
+
+def resolve_tokenizer(source, revision=None, *, model=None):
     source = str(source)
     if Path(source).is_dir() or source.startswith(("/", ".", "~")):
         directory = Path(source).expanduser().resolve()
@@ -81,17 +112,24 @@ def resolve_tokenizer(source, revision=None):
         return str(directory)
     options = {}
     if _shared_tokenizers.get():
-        destination = local_model_directory(source, revision)
-        for candidate in snapshot_candidates(source, destination, revision):
+        tokenizer_dir = local_model_directory(source, revision)
+        destination = None
+        if (model and model.get("source") == "huggingface" and model.get("local_dir")
+                and model.get("name_or_path") in MUSE_TARGETS and source == MUSE_TOKENIZER):
+            destination, _ = web_model_location(model)
+            if is_complete_tokenizer(destination):
+                return str(destination)
+        for candidate in snapshot_candidates(source, tokenizer_dir, revision):
             if is_complete_tokenizer(candidate):
                 print(f"Using local tokenizer {source}: {candidate}", flush=True)
+                if destination is not None:
+                    _copy_tokenizer(candidate, destination)
+                    return str(destination)
                 return str(candidate)
+        destination = destination or tokenizer_dir
         print(f"Downloading tokenizer {source} to {destination}", flush=True)
         options["local_dir"] = str(destination)
-        options["allow_patterns"] = [
-            "tokenizer_config.json", "tokenizer.json", "tokenizer.model", "special_tokens_map.json",
-            "added_tokens.json", "vocab.json", "vocab.txt", "merges.txt", "spiece.model", "chat_template.jinja",
-        ]
+        options["allow_patterns"] = list(TOKENIZER_FILES)
     else:
         # Preserve the existing Hugging Face cache behavior for CLI and Python callers.
         options["allow_patterns"] = ["tokenizer*", "special_tokens_map.json", "added_tokens.json",

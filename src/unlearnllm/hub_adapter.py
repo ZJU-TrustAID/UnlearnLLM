@@ -13,7 +13,7 @@ import sys
 import yaml
 
 from .config import load_experiment
-from .training_config import build_training_config
+from .training_config import build_training_config, require_local_model
 
 
 def build_experiment_config(config: dict, output_dir: Path) -> dict:
@@ -71,6 +71,7 @@ def _write_result(output_dir: Path, *, status: str, summary: str, data: dict | N
 
 def run(config: dict, output_dir: Path, *, dry_run: bool = False) -> int:
     experiment_config = build_experiment_config(config, output_dir)
+    require_local_model(experiment_config['model'])
     config_path = output_dir / "experiment.yaml"
     config_path.write_text(yaml.safe_dump(experiment_config, allow_unicode=True, sort_keys=False), encoding="utf-8")
     spec = load_experiment(config_path)

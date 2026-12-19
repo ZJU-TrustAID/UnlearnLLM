@@ -10,6 +10,7 @@ from typing import Any
 from .benchmarks import parse_profile
 from .config_fields import validate_experiment_fields
 from .methods import objective_to_mapping, resolve_method
+from .model_paths import MUSE_TARGETS, MUSE_TOKENIZER
 from .naming import build_run_name, resolve_output_dir
 from .runtime.reference import REFERENCE_MODES
 from .specs import ExperimentSpec
@@ -200,10 +201,8 @@ def resolve_experiment(config: dict[str, Any], *, config_path: str | Path = "<me
     evaluation["after_training"] = False
     model = resolved["model"]
     # Official MUSE target repositories contain weights only.
-    if model.get("source") != "local" and model["name_or_path"] in (
-        "muse-bench/MUSE-News_target", "muse-bench/MUSE-Books_target"
-    ):
-        model.setdefault("tokenizer", "meta-llama/Llama-2-7b-hf")
+    if model.get("source") != "local" and model["name_or_path"] in MUSE_TARGETS:
+        model.setdefault("tokenizer", MUSE_TOKENIZER)
     if model.get("tokenizer") and not evaluation.get("tokenizer"):
         evaluation["tokenizer"] = model["tokenizer"]
         if model.get("tokenizer_revision"):

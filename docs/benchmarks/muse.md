@@ -19,12 +19,11 @@ MUSE 从知识记忆、逐字记忆、隐私泄露和保留能力等角度检查
 
 两个官方 target 仓库均单独使用 `meta-llama/Llama-2-7b-hf` 分词器。首次下载需要先取得[仓库访问权限](https://huggingface.co/meta-llama/Llama-2-7b-hf)并登录 Hugging Face。训练可以用 `model.tokenizer` 指定匹配的本地目录或仓库 ID，评估默认沿用它。使用本地目录时，自动匹配官方参考 AUC 的限制见下文。
 
-Web 和 Hub 使用官方目标模型 ID 时，训练时按顺序检查以下目录。
+在 Web 或 Hub 中选择 Hugging Face 来源并填写上表中的官方模型 ID 后，首次训练会将分词器放到对应的模型目录：`models/muse-bench/MUSE-News_target/` 或 `models/muse-bench/MUSE-Books_target/`。如果复用了旧版模型目录，则补到实际复用的目录。可用 `TRUSTLLM_MODELS_ROOT` 指定共享根目录。
 
-1. 标准目录 `models/meta-llama/Llama-2-7b-hf/`。
-2. 旧版目录 `models/Llama-2-7b-hf/`，仅用于默认的 `main` 版本。
+已有完整分词器时直接复用。若模型目录缺少分词器，先尝试从原来的 `models/meta-llama/Llama-2-7b-hf/` 或旧版 `models/Llama-2-7b-hf/` 复制分词器文件，否则按需下载。不会下载 Llama-2 权重或用它的 `config.json` 覆盖 MUSE 配置。
 
-完整的分词器可直接离线复用。两处都不完整时，程序仅向标准目录下载分词器文件，无需下载 Llama-2 权重。可用 `TRUSTLLM_MODELS_ROOT` 替换 `models/` 根目录。其他版本按模型目录规则独立存放。
+准备完成后，可以切换到「本地路径」并直接选择该模型目录。本地路径不会自动下载缺失文件；如果原来的 MUSE 目录只有权重，先用对应的 Hugging Face ID 启动一次训练来补齐分词器。「校验配置」只检查资源状态，不执行下载。
 
 CLI 和 Python API 使用 HF 默认缓存，即使重用网页导出的 YAML 或设置了 `model.local_dir`，也不会自动将独立分词器下载到项目目录。News 和 Books 训练后仅保存模型与配置。启动独立评估时才会按需下载评估数据。
 

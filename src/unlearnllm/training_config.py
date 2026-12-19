@@ -7,7 +7,7 @@ import re
 
 from .updates import resolve_rmu_layers
 from .runtime.devices import normalize_gpus
-from .model_paths import default_models_root, local_model_directory
+from .model_paths import default_models_root, local_model_directory, web_model_location
 from .paths import PROJECT_ROOT as ROOT, local_path
 
 TRAINING_METHODS = ("npo", "ga", "simnpo", "me", "dpo", "idk", "rmu")
@@ -43,6 +43,37 @@ def training_output_directory(payload, model, method):
     if output == model_dir or output in model_dir.parents:
         raise ValueError("Output directory cannot be the base model or its parent")
     return str(output)
+
+
+def model_checks(model):
+    if model['source'] == 'huggingface':
+        directory, complete = web_model_location(model)
+        if complete:
+            message = tr('validation.snapshot_local', path=directory)
+        elif directory.is_dir() and any(directory.iterdir()):
+            message = tr('validation.snapshot_partial', path=directory)
+        else:
+            message = tr('validation.snapshot_pending', path=directory)
+        return [
+            {'ok': True, 'name': tr('validation.repo_format', repo=model['name_or_path'])},
+            {'ok': True, 'name': message},
+        ]
+
+    directory = Path(model['name_or_path'])
+    if not directory.is_dir():
+        return [{'ok': False, 'name': tr('validation.directory_missing', path=directory)}]
+    checks = [{'ok': True, 'name': tr('validation.directory_exists', path=directory)}]
+    for filename in ('config.json', 'tokenizer_config.json'):
+        present = (directory / filename).is_file()
+        checks.append({'ok': present, 'name': filename if present else tr('validation.file_missing', file=filename)})
+    return checks
+
+
+def require_local_model(model):
+    if model['source'] == 'local':
+        errors = [check['name'] for check in model_checks(model) if not check['ok']]
+        if errors:
+            raise ValueError('; '.join(errors))
 
 
 def muse_training_profile(payload):

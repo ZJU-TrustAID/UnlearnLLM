@@ -20,6 +20,7 @@ window.UI_TEXT.en = Object.assign(window.UI_TEXT.en || {}, {
   "ui.phase": "[phase]",
   "ui.connection.lost.retrying": "Connection lost. Retrying: ",
   "ui.configuration.valid.you.can.start.training": "Configuration valid. You can start training.",
+  "ui.configuration.validation.failed": "Configuration validation failed",
   "ui.this.method.does.not.support.muse.raw.text": "This method does not support MUSE raw text",
   "ui.local.checkpoint.enter.a.path.or.select.from.the.list": "Local checkpoint (enter a path or select from the list)",
   "ui.hugging.face.model.id": "Hugging Face Model ID",

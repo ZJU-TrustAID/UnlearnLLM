@@ -3,6 +3,7 @@ from concurrent.futures import ThreadPoolExecutor
 from email.message import Message
 import io
 import json
+import os
 from pathlib import Path
 import re
 import threading
@@ -52,6 +53,48 @@ def test_language_precedence_and_context_reset(monkeypatch):
     with lang.request_context('zh'):
         assert lang.current_lang() == 'zh'
     assert lang.current_lang() == 'en'
+
+
+@pytest.mark.parametrize('benchmark', ['tofu', 'muse'])
+def test_web_local_checks_and_start_use_same_requirements(http_service, tmp_path, monkeypatch, benchmark):
+    from unlearnllm import training_config
+
+    model = tmp_path / 'models' / 'local'
+    payload = {**PAYLOAD, 'model_source': 'local', 'model': os.path.relpath(model, training_config.ROOT),
+               'benchmark': benchmark}
+    endpoint = '/api/train/validate?lang=zh'
+    status, report = call(http_service, endpoint, payload)
+    assert status == 200 and not report['valid'] and len(report['checks']) == 1
+    assert str(model) in report['checks'][0]['name'] and not model.exists()
+    model.mkdir(parents=True)
+    (model / 'config.json').write_text('{}')
+    report = call(http_service, endpoint, payload)[1]
+    assert not report['valid'] and [item['ok'] for item in report['checks']] == [True, True, False]
+    monkeypatch.setattr(online_server.subprocess, 'Popen', lambda *args, **kwargs: pytest.fail('unexpected worker'))
+    status, error = call(http_service, '/api/train/start?lang=en', payload)
+    assert status == 400 and 'Missing file: tokenizer_config.json' in error['error']
+    (model / 'tokenizer_config.json').write_text('{}')
+    assert call(http_service, endpoint, payload)[1]['valid']
+
+
+def test_web_hf_snapshot_checks_do_not_download(http_service, tmp_path, monkeypatch):
+    root = tmp_path / 'models'
+    monkeypatch.setenv('TRUSTLLM_MODELS_ROOT', str(root))
+    payload = {**PAYLOAD, 'benchmark': 'muse', 'model': 'muse-bench/MUSE-News_target'}
+    endpoint = '/api/train/validate?lang=en'
+    directory = root / payload['model']
+    report = call(http_service, endpoint, payload)[1]
+    assert report['valid'] and str(directory) in report['checks'][-1]['name'] and not root.exists()
+    directory.mkdir(parents=True)
+    (directory / 'config.json').write_text('{"model_type":"llama"}')
+    (directory / 'model.safetensors').write_bytes(b'test')
+    report = call(http_service, endpoint, payload)[1]
+    assert report['valid'] and 'Incomplete local copy' in report['checks'][-1]['name']
+    assert not (directory / 'tokenizer_config.json').exists()
+    (directory / 'tokenizer_config.json').write_text('{}')
+    (directory / 'tokenizer.model').write_bytes(b'test')
+    assert 'Will use the local copy' in call(http_service, endpoint, payload)[1]['checks'][-1]['name']
+    assert call(http_service, endpoint, {**payload, 'model':'invalid/id/format'})[0] == 400
 
 
 def test_http_language_and_parallel_clients(http_service, monkeypatch):

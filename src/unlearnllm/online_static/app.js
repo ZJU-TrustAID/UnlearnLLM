@@ -53,9 +53,15 @@ window.addEventListener('message', async event => {
   }
   window.parent.postMessage(reply,location.origin);
 });
+let validationKey = null;
 function preview() {
   updateOutputPath();
   const p = payload();
+  if (validationKey && validationKey !== configKey(p)) {
+    validationKey = null;
+    $('action-message').textContent = '';
+    showError();
+  }
   $('preview').textContent = JSON.stringify(p, null, 2);
   // Keep inactive inputs for later method switches, but omit them from requests.
   const saved = Object.fromEntries(Object.entries(fields).map(([key, id]) => [key, $(id).value]));
@@ -161,6 +167,20 @@ async function refresh() {
     controls();
   }
 }
+function configKey(config) {
+  return JSON.stringify(config.output_auto ? {...config, output_root: undefined} : config);
+}
+function showValidation(result) {
+  const message = $('action-message');
+  message.textContent = result.valid ? t("ui.configuration.valid.you.can.start.training") : t("ui.configuration.validation.failed");
+  message.classList.toggle('check-failed', !result.valid);
+  for (const check of result.checks || []) {
+    const line = document.createElement('span');
+    line.className = check.ok ? 'check-ok' : 'check-failed';
+    line.textContent = `${check.ok ? '✓' : '✗'} ${check.name}`;
+    message.append(line);
+  }
+}
 async function act(action) {
   if (action !== 'stop' && !form.checkValidity()) {
     const invalid = form.querySelector(':invalid');
@@ -168,12 +188,18 @@ async function act(action) {
     form.reportValidity(); return;
   }
   pending = true; controls(); showError(); $('action-message').textContent = '';
+  validationKey = null;
   try {
     preview();
-    const result = await request(`api/train/${action}`, action === 'stop' ? {} : payload());
-    if (action === 'validate') $('action-message').textContent = t("ui.configuration.valid.you.can.start.training");
-    else { status(result); await refresh(); }
-  } catch (error) { showError(error.message); }
+    const config = action === 'stop' ? {} : payload();
+    if (action === 'validate') validationKey = configKey(config);
+    const result = await request(`api/train/${action}`, config);
+    if (action === 'validate') {
+      if (validationKey) showValidation(result);
+    } else { status(result); await refresh(); }
+  } catch (error) {
+    if (action !== 'validate' || validationKey) showError(error.message);
+  }
   finally { pending = false; controls(); }
 }
 function selectValue(id, value) {
@@ -325,7 +351,7 @@ $('model-field').addEventListener('keydown', event => { if (event.key === 'Escap
 for (const action of ['validate', 'start', 'stop']) $(action).onclick = () => act(action);
 $('clear').onclick = resetLogs;
 $('copy').onclick = async () => {
-  try { await navigator.clipboard.writeText($('preview').textContent); $('action-message').textContent = t("ui.configuration.copied"); }
+  try { await navigator.clipboard.writeText($('preview').textContent); $('action-message').classList.remove('check-failed'); $('action-message').textContent = t("ui.configuration.copied"); }
   catch { showError(t("ui.clipboard.access.is.unavailable.copy.the.configuration.manua")); }
 };
 initialize(); loadModels(); populateDevices();
