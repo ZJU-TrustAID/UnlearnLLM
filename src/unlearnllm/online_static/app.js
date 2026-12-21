@@ -33,7 +33,7 @@ function entry() {
 }
 function payload() {
   return {lang:lang(), ...chapterParams(), update:selectedMethod === 'rmu' ? 'native_local' : preferredLora ? 'lora' : 'full', model:$('model').value.trim(), model_source:$('model-source').value,
-    device:$('device').value, dtype:$('dtype').value, seed:Number($('seed').value), evaluation:false};
+    device:$('device').value, dtype:$('device-field').hidden ? $('dtype').value : 'float32', seed:Number($('seed').value), evaluation:false};
 }
 // The Hub requests the current form when exporting; never reconstruct it from
 // cached manifests, persisted values or partial parameter-change messages.
@@ -220,12 +220,13 @@ function initialize() {
     if (trainingMethods.has(saved.method)) selectedMethod = saved.method;
     if (['ce','kl','none'].includes(saved.retain_loss)) preferredRetainLoss = saved.retain_loss;
     for (const [key, id] of Object.entries(fields)) selectValue(id, saved[key]);
-    for (const [key, id] of Object.entries({model:'model', model_source:'model-source', seed:'seed'})) selectValue(id, saved[key]);
+    for (const [key, id] of Object.entries({model:'model', model_source:'model-source', seed:'seed', device:'device'})) selectValue(id, saved[key]);
   }
   const envState = readStorage('envcard.unlearning.v1');
   if (envState?.collapsed) $('environment-panel').open = false;
   if (isEmbedded) {
     const common = readStorage('hub.common.v1') || {};
+    if (!saved?.device) selectValue('device', common.preferMps ? 'mps' : common.device);
     // Match alignment: start with a local checkpoint and inherit local overview paths.
     $('model-source').value = 'local'; $('model').value = '';
     if (common.model?.source === 'local_path' && common.model.path) { $('model-source').value = 'local'; $('model').value = common.model.path; }
@@ -333,11 +334,16 @@ async function populateDevices() {
       });
     }
     $('gpu-hint').hidden=!gpus.length;
-    if(!gpus.length)box.textContent=devices.mps ? 'Apple GPU · MPS' : 'CPU';
+    const device=$('device');
+    $('device-field').hidden=!!gpus.length;
+    device.options[0].textContent=devices.mps ? 'auto (Apple GPU)' : 'auto';
+    const mps=device.querySelector('[value="mps"]');
+    mps.hidden=mps.disabled=!devices.mps;
+    if(gpus.length || (!devices.mps && device.value==='mps'))device.value='auto';
     status.textContent=!gpus.length ? t(devices.mps ? 'devices.apple' : devices.cuda_disabled ? 'devices.disabled' : 'devices.cpu')
       : previous > selectedGpus.size ? t('devices.removed') : '';
     status.hidden=!status.textContent;
-    if(previous !== selectedGpus.size)preview();
+    preview();
   } catch {
     box.querySelector('.empty-state')?.remove();
     status.hidden=false;

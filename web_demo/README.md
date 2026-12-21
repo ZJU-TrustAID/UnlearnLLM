@@ -12,7 +12,7 @@ python web_demo/server.py --port 8770
 
 独立页显示标题、重置和语言切换，Hub 内嵌隐藏独立顶栏。刷新会恢复表单并查询已有任务，不自动重复训练。重置只恢复本工具表单，运行中禁用；清空日志与停止训练分别操作。停止网页服务时会停止其管理的训练进程组。
 
-「运行设备」按服务的 `CUDA_VISIBLE_DEVICES` 限制列出可选显卡；不勾选时继承服务设置，并不表示禁用 GPU。Apple Silicon 仅显示硬件识别提示，当前未适配 MPS 训练。
+「运行设备」按服务的 `CUDA_VISIBLE_DEVICES` 限制列出可选显卡；不勾选时继承服务设置，并不表示禁用 GPU。Apple Silicon 上可选择 `auto`、`mps` 或 `cpu`。`auto` 在 MPS 不可用时回退到 CPU；手动选择 `mps` 则会报错。MPS 训练采用单设备 FP32，仍属实验性功能，建议先以小模型和小批量验证内存及算子兼容性。
 
 「校验配置」会检查本地模型目录、`config.json` 和 `tokenizer_config.json`，不检查权重完整性。相对路径以工具包根目录为准。选择 Hugging Face 来源时，只检查 ID 格式和本地副本，显示复用或下载路径；校验时不联网、不下载。官方 MUSE 模型缺少分词器时，使用 Hugging Face 来源启动训练可将分词器补到模型目录。
 

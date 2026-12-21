@@ -4,6 +4,7 @@ from .lang import tr
 from pathlib import Path
 import math
 import re
+import sys
 
 from .updates import resolve_rmu_layers
 from .runtime.devices import normalize_gpus
@@ -135,11 +136,18 @@ def build_training_config(payload: dict, job_id: str) -> dict:
     if source not in {"local", "huggingface"}:
         raise ValueError(tr("validation.model_source"))
     device = str(payload.get("device", "auto"))
-    if device not in {"auto", "cpu"} and not re.fullmatch(r"cuda:\d+", device):
-        raise ValueError("device must be auto, cpu, or cuda:N")
+    if device not in {"auto", "cpu", "mps"} and not re.fullmatch(r"cuda:\d+", device):
+        raise ValueError("device must be auto, cpu, mps, or cuda:N")
+    gpus = normalize_gpus(payload.get('gpus', []))
+    if device in ('cpu', 'mps') and gpus:
+        raise ValueError(tr('devices.conflict'))
+    apple = device == 'mps' or (device == 'auto' and sys.platform == 'darwin')
     dtype = str(payload.get("dtype", "bfloat16"))
     if dtype not in {"auto", "float16", "bfloat16", "float32"}:
         raise ValueError("unsupported dtype")
+    if apple:
+        dtype = 'float32'
+    precision = {'auto': 'no', 'float32': 'no', 'float16': 'fp16', 'bfloat16': 'bf16'}[dtype]
     forget = str(payload.get("forget_split", "forget05"))
     retain = str(payload.get("retain_split", {"forget01": "retain99", "forget05": "retain95", "forget10": "retain90"}.get(forget, "retain95")))
     if benchmark == "tofu" and (forget not in {"forget01", "forget05", "forget10"} or retain not in {"retain99", "retain95", "retain90"}):
@@ -151,8 +159,8 @@ def build_training_config(payload: dict, job_id: str) -> dict:
             "name_or_path": model,
             "revision": payload.get("revision", "main"),
             "device": device,
-            "device_map": payload.get("device_map", "auto"),
-            "visible_devices": normalize_gpus(payload.get("gpus", [])),
+            "device_map": None if apple else payload.get("device_map", "auto"),
+            "visible_devices": gpus,
             "dtype": dtype,
             "reference": {"mode": "initial_model" if method in {"npo", "dpo"} or retain_loss in {"kl", "activation_mse"} else "none"},
         },
@@ -179,8 +187,7 @@ def build_training_config(payload: dict, job_id: str) -> dict:
             "lr_scheduler_type": str(payload.get("lr_scheduler_type", "constant")),
             "warmup_ratio": float(payload.get("warmup_ratio", 0.0)),
             "max_length": int(payload.get("max_length", 512)),
-            "mixed_precision": {"auto": "no", "float32": "no", "float16": "fp16", "bfloat16": "bf16"}[dtype]
-            if "mixed_precision" not in payload else str(payload["mixed_precision"]),
+            "mixed_precision": "no" if apple else str(payload.get('mixed_precision', precision)),
         },
         "evaluation": {
             "enabled": bool(payload.get("evaluation", False)),

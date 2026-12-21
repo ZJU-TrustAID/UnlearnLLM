@@ -1,4 +1,6 @@
 {
+  "devices.conflict": "Do not combine CPU or MPS with CUDA GPU IDs.",
+  "devices.mps_unavailable": "MPS is unavailable in this PyTorch environment. Select auto or CPU.",
   "devices.probe_failed": "Could not verify the selected GPUs. Refresh devices and try again.",
   "devices.unavailable": "Selected GPUs are not visible to this service. Refresh devices and select again.",
   "msg.initializing.pytorch.transformers": "Initializing PyTorch / Transformers",

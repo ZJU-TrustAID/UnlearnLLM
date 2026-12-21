@@ -17,6 +17,37 @@ def cuda_stub(monkeypatch, free_memory):
     return queries
 
 
+def test_mps_explicit_and_auto(monkeypatch):
+    cuda_stub(monkeypatch, [])
+    mps = SimpleNamespace(is_available=lambda: False)
+    sys.modules['torch'].backends = SimpleNamespace(mps=mps)
+    assert resolve_device('auto') == 'cpu'
+    with pytest.raises(ValueError, match='MPS'):
+        resolve_device('mps')
+    mps.is_available = lambda: True
+    assert resolve_device('mps') == resolve_device('auto') == 'mps'
+    assert resolve_device('cpu') == 'cpu'
+
+
+@pytest.mark.parametrize('benchmark', ['tofu', 'muse'])
+def test_web_and_hub_mps_configs(tmp_path, benchmark):
+    from unlearnllm import training_config, hub_adapter
+
+    params = {'benchmark': benchmark, 'device_map': 'auto', 'mixed_precision': 'bf16'}
+    payload = {**params, 'device': 'mps', 'model_source': 'huggingface', 'model': 'org/model'}
+    web = training_config.build_training_config(payload, 'preview')
+    hub = hub_adapter.build_experiment_config({
+        'chapter': '5-1', 'toolkit': 'unlearning', 'common': {'device': 'mps'},
+        'chapter_params': params, 'models': {'default': {'source': 'hf', 'repo': 'org/model'}},
+    }, tmp_path)
+    for config in (web, hub):
+        assert config['model']['device'] == 'mps' and config['model']['device_map'] is None
+        assert config['model']['dtype'] == 'float32'
+        assert config['training']['mixed_precision'] == 'no'
+    with pytest.raises(ValueError):
+        training_config.build_training_config({**payload, 'gpus': [0]}, 'preview')
+
+
 def test_auto_uses_freest_visible_device(monkeypatch):
     monkeypatch.setenv("CUDA_VISIBLE_DEVICES", "7,3")
     queries = cuda_stub(monkeypatch, [10, 80])

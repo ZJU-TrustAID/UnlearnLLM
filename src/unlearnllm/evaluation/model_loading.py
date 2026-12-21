@@ -20,6 +20,7 @@ def load_model(model_path, tokenizer=None, *, device=None, dtype="auto", revisio
 
     if dtype not in {"auto", "float16", "bfloat16", "float32"}:
         raise ValueError("Invalid evaluation dtype")
+    device = resolve_device(device)
     dtype = getattr(torch, dtype) if dtype != "auto" else "auto"
     # Resolve a separately required tokenizer before downloading large weights.
     if tokenizer is None and tokenizer_source:
@@ -51,6 +52,6 @@ def load_model(model_path, tokenizer=None, *, device=None, dtype="auto", revisio
         model = PeftModel.from_pretrained(base, model_path, is_trainable=False)
     else:
         model = AutoModelForCausalLM.from_pretrained(model_path, revision=revision, torch_dtype=dtype)
-    model.to(resolve_device(device))
+    model.to(device)
     model.eval()
     return model, tokenizer

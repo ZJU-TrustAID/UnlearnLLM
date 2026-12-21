@@ -37,6 +37,16 @@ class HuggingFaceModelFactory:
             raise ValueError("model.name_or_path is required")
         from ..model_paths import resolve_model_path, resolve_tokenizer
 
+        device_map = config.get("device_map")
+        if config.get('device') == 'mps':
+            device_map = None
+        if config.get("device") == "cpu" and device_map == "auto":
+            device_map = {"": "cpu"}
+        if device_map is None:
+            device = resolve_device(config.get("device", "auto"))
+            if device.startswith("cuda:"):
+                torch.cuda.set_device(device)
+
         # Check access to a separately hosted tokenizer before fetching weights.
         tokenizer = None
         if config.get("tokenizer"):
@@ -44,13 +54,6 @@ class HuggingFaceModelFactory:
             tokenizer = AutoTokenizer.from_pretrained(tokenizer_path)
         path = resolve_model_path(path, config.get("revision"), source=config.get("source"),
                                   local_dir=config.get("local_dir"), require_tokenizer=tokenizer is None)
-        device_map = config.get("device_map")
-        if config.get("device") == "cpu" and device_map == "auto":
-            device_map = {"": "cpu"}
-        if device_map is None:
-            device = resolve_device(config.get("device", "auto"))
-            if device.startswith("cuda:"):
-                torch.cuda.set_device(device)
         print(f"Model placement: {device_map if device_map is not None else device}", flush=True)
         if tokenizer is None:
             tokenizer = AutoTokenizer.from_pretrained(path, revision=config.get("revision"))
@@ -94,6 +97,8 @@ class TorchTrainingEngine:
     def validate(self, spec):
         from ..validation import validate_experiment
 
+        if spec.raw['model'].get('device') == 'mps':
+            resolve_device('mps')
         return validate_experiment(spec, check_data=self.data_factory is build_default_data_module)
 
     def fit(self, spec):

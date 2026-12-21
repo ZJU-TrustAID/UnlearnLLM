@@ -7,11 +7,17 @@ def resolve_device(device="auto"):
     device = device or "auto"
     if device == "cpu" or re.fullmatch(r"cuda:\d+", device):
         return device
-    if device != "auto":
-        raise ValueError("device must be auto, cpu, or cuda:N")
+    if device not in ('auto', 'mps'):
+        raise ValueError("device must be auto, cpu, mps, or cuda:N")
     import torch
 
-    if not torch.cuda.is_available():
+    if device == 'mps' or not torch.cuda.is_available():
+        mps = getattr(getattr(torch, 'backends', None), 'mps', None)
+        if mps and mps.is_available():
+            return 'mps'
+        if device == 'mps':
+            from ..lang import tr
+            raise ValueError(tr('devices.mps_unavailable'))
         return "cpu"
     # Torch indexes the worker's visible devices, including CUDA_VISIBLE_DEVICES
     # reordering and UUID masks. Never use host nvidia-smi indexes for placement.

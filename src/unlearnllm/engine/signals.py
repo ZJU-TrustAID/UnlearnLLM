@@ -126,8 +126,9 @@ class CausalLMSignalBuilder:
                     context[f"{role}_hidden_states"] = hidden
                     if "control_vector" in requirements.signals and "control_vector" not in context:
                         if self._control_vector is None:
-                            generator = torch.Generator(device=hidden.device).manual_seed(self.seed)
-                            vector = torch.randn(hidden.shape[-1], generator=generator, device=hidden.device)
+                            random_device = 'cpu' if hidden.device.type == 'mps' else hidden.device
+                            generator = torch.Generator(device=random_device).manual_seed(self.seed)
+                            vector = torch.randn(hidden.shape[-1], generator=generator, device=random_device)
                             self._control_vector = vector / vector.norm().clamp_min(1e-8)
                         if self._control_vector.shape != (hidden.shape[-1],):
                             raise ValueError("RMU signal builder cannot be reused with a different hidden size")
