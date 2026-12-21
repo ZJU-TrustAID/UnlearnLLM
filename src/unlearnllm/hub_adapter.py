@@ -7,12 +7,14 @@ from .lang import tr
 import argparse
 from dataclasses import asdict, is_dataclass
 import json
+import os
 from pathlib import Path
 import sys
 
 import yaml
 
 from .config import load_experiment
+from .device_inventory import check_selection
 from .training_config import build_training_config, require_local_model
 
 
@@ -78,6 +80,8 @@ def run(config: dict, output_dir: Path, *, dry_run: bool = False) -> int:
     from .validation import validate_experiment
 
     validate_experiment(spec, check_data=False)
+    selected = spec.raw['model'].get('visible_devices', [])
+    check_selection(selected)
     if dry_run:
         _write_result(output_dir, status="succeeded", summary=tr("msg.configuration.parsed.successfully.no.training.was.run", p0=spec.raw['benchmark']['name'].upper(), p1=spec.method.name.upper()),
                       data={"dry_run": True, "run_name": spec.run_name})
@@ -87,6 +91,8 @@ def run(config: dict, output_dir: Path, *, dry_run: bool = False) -> int:
 
     from .model_paths import shared_tokenizers
 
+    if selected:
+        os.environ['CUDA_DEVICE_ORDER'] = 'PCI_BUS_ID'
     with shared_tokenizers():
         result = Experiment(spec, engine=TorchTrainingEngine()).fit()
     training = result.get("training", result) if isinstance(result, dict) else result

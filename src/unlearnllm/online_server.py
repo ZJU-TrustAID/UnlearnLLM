@@ -21,6 +21,7 @@ from . import release_metadata
 from . import __version__
 from .lang import tr, request_lang, request_context, current_lang, lang_env, env_lang
 from .config import load_experiment
+from .device_inventory import check_selection, inventory
 from .paths import PACKAGE_ROOT, PROJECT_ROOT as ROOT, SOURCE_ROOT
 from .training_config import build_training_config, model_checks, require_local_model
 from .docs_server import build_catalog, source_files, STATIC_ROOT as DOCS_STATIC
@@ -100,6 +101,7 @@ class TrainingManager:
 
         spec = load_experiment(path)
         validate_experiment(spec, check_data=False)
+        check_selection(config['model']['visible_devices'])
         checks = model_checks(spec.raw['model'])
         return {"valid": all(check['ok'] for check in checks), "checks": checks, "config_path": str(path)}
 
@@ -118,12 +120,14 @@ class TrainingManager:
         from .validation import validate_experiment
 
         validate_experiment(spec, check_data=False)
+        check_selection(config['model']['visible_devices'])
         gpu_ids = [str(item) for item in config["model"].get("visible_devices", [])]
         env = {**os.environ, **lang_env()}
         env["PYTHONUNBUFFERED"] = "1"
         env["UNLEARNING_ONLINE_PROGRESS"] = "1"
         env["PYTHONPATH"] = str(SOURCE_ROOT) + os.pathsep + env.get("PYTHONPATH", "")
         if gpu_ids:
+            env["CUDA_DEVICE_ORDER"] = "PCI_BUS_ID"
             env["CUDA_VISIBLE_DEVICES"] = ",".join(gpu_ids)
         command = [sys.executable, "-u", "-m", "unlearnllm.cli", "train", "--web-job", "--config", str(config_path)]
         process = subprocess.Popen(command, cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1, start_new_session=True)
@@ -231,18 +235,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(MANAGER.get_logs(offset))
             return
         if path == "/api/gpus":
-            try:
-                output = subprocess.check_output(["nvidia-smi", "--query-gpu=index,uuid,name,memory.free,memory.total,utilization.gpu", "--format=csv,noheader,nounits"], text=True, timeout=5)
-                rows = []
-                for line in output.splitlines():
-                    index, gpu_uuid, name, free, total, utilization = [item.strip() for item in line.split(",", 5)]
-                    visible = os.environ.get("CUDA_VISIBLE_DEVICES")
-                    if visible is not None and not any(token.strip() == index or gpu_uuid.startswith(token.strip()) for token in visible.split(",") if token.strip()):
-                        continue
-                    rows.append({"index": index, "name": name, "memory_free_mb": int(free), "memory_total_mb": int(total), "utilization_gpu": int(utilization)})
-                self.send_json(rows)
-            except Exception as exc:
-                self.send_json({"error": str(exc)}, 500)
+            devices = inventory()
+            self.send_json(devices if 'inventory' in parse_qs(urlsplit(self.path).query) else devices['gpus'])
             return
         static = {"/": "index.html", "/index.html": "index.html", "/app.js": "app.js", "/styles.css": "styles.css", "/update.css": "update.css", "/update-check.js": "update-check.js", "/update.js": "update.js"}
         guide = {"/guide/": "index.html", "/guide/index.html": "index.html", "/guide/guide.css": "guide.css"}

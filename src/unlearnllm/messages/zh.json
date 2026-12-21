@@ -1,4 +1,6 @@
 {
+  "devices.probe_failed": "设备检测失败，无法确认选中的 GPU。请刷新后重试。",
+  "devices.unavailable": "所选 GPU 不在服务的可见范围内。请刷新并重新选择。",
   "msg.initializing.pytorch.transformers": "初始化 PyTorch / Transformers",
   "msg.loading.model": "加载模型",
   "msg.preparing.reference.model": "准备参考模型",

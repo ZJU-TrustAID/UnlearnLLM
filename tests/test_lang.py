@@ -77,6 +77,16 @@ def test_web_local_checks_and_start_use_same_requirements(http_service, tmp_path
     assert call(http_service, endpoint, payload)[1]['valid']
 
 
+def test_web_cannot_override_disabled_gpus(http_service, monkeypatch):
+    monkeypatch.setattr('sys.platform', 'linux')
+    monkeypatch.setenv('CUDA_VISIBLE_DEVICES', '-1')
+    assert call(http_service, '/api/gpus') == (200, [])
+    assert call(http_service, '/api/gpus?inventory=1')[1]['cuda_disabled']
+    for action in ['validate', 'start']:
+        status, body = call(http_service, f'/api/train/{action}?lang=en', {**PAYLOAD, 'gpus': [0]})
+        assert status == 400 and 'not visible' in body['error']
+
+
 def test_web_hf_snapshot_checks_do_not_download(http_service, tmp_path, monkeypatch):
     root = tmp_path / 'models'
     monkeypatch.setenv('TRUSTLLM_MODELS_ROOT', str(root))

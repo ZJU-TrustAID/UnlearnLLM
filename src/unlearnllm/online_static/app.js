@@ -309,26 +309,40 @@ async function loadModels() {
 }
 async function populateDevices() {
   const box=$('gpu-list');
+  const status=$('device-status');
   $('refresh-gpus').disabled=true;
   try {
-    const devices=await request('api/gpus');
-    if(!Array.isArray(devices))throw Error(t("ui.could.not.read.gpu.information"));
+    const devices=await request('api/gpus?inventory=1');
+    const gpus=Array.isArray(devices) ? devices : devices.gpus;
+    if(!Array.isArray(gpus) || devices.warning)throw Error();
+    const previous=selectedGpus.size;
+    const visible=new Set(gpus.map(gpu=>Number(gpu.index)));
+    selectedGpus=new Set([...selectedGpus].filter(index=>visible.has(index)));
     box.replaceChildren();
-    for (const gpu of devices) {
+    for (const gpu of gpus) {
       const label=document.createElement('label');label.className='gpu-card';
       const input=document.createElement('input');input.type='checkbox';input.value=gpu.index;
       input.checked=selectedGpus.has(Number(gpu.index));label.classList.toggle('selected',input.checked);
       const text=document.createElement('span'), title=document.createElement('b'), info=document.createElement('small');
       title.textContent=`GPU ${gpu.index} · ${gpu.name}`;
-      info.textContent=`${t("ui.free")}${gpu.memory_free_mb}${t("ui.mib.utilization")}${gpu.utilization_gpu ?? '—'}%`;
+      info.textContent=`${t("ui.free")}${gpu.memory_free_mb ?? '—'} / ${gpu.memory_total_mb ?? '—'}${t("ui.mib.utilization")}${gpu.utilization_gpu ?? '—'}%`;
       text.append(title,info);label.append(input,text);box.append(label);
       input.addEventListener('change',()=>{
         if(input.checked)selectedGpus.add(Number(input.value));else selectedGpus.delete(Number(input.value));
         label.classList.toggle('selected',input.checked);preview();
       });
     }
-    if(!devices.length)box.textContent=t("ui.no.visible.gpus.using.cpu");
-  } catch {box.textContent=t("ui.could.not.read.gpu.information.training.will.inherit.the.ser");}
+    $('gpu-hint').hidden=!gpus.length;
+    if(!gpus.length)box.textContent=devices.mps ? 'Apple GPU · MPS' : 'CPU';
+    status.textContent=!gpus.length ? t(devices.mps ? 'devices.apple' : devices.cuda_disabled ? 'devices.disabled' : 'devices.cpu')
+      : previous > selectedGpus.size ? t('devices.removed') : '';
+    status.hidden=!status.textContent;
+    if(previous !== selectedGpus.size)preview();
+  } catch {
+    box.querySelector('.empty-state')?.remove();
+    status.hidden=false;
+    status.textContent=t('devices.failed');
+  }
   finally {$('refresh-gpus').disabled=false;}
 }
 $('refresh-gpus').onclick=populateDevices;

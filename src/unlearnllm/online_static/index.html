@@ -37,7 +37,8 @@
         </div>
         <div class="label-row"><h3 data-text="ui.visible.gpus"></h3><button type="button" id="refresh-gpus" class="text-button" data-text="ui.refresh"></button></div>
         <div id="gpu-list" class="gpu-list"><p class="empty-state" data-text="ui.loading.gpus"></p></div>
-        <p class="field-hint" data-text="ui.leave.all.gpus.unchecked.to.inherit.the.service.device.setti"></p>
+        <p id="gpu-hint" hidden class="field-hint" data-text="ui.leave.all.gpus.unchecked.to.inherit.the.service.device.setti"></p>
+        <p id="device-status" class="field-hint" role="status" hidden></p>
         <input id="device" type="hidden" value="auto"><input id="dtype" type="hidden" value="bfloat16"><input id="seed" type="hidden" value="0">
       </fieldset>
     </details>

@@ -1,4 +1,6 @@
 {
+  "devices.probe_failed": "Could not verify the selected GPUs. Refresh devices and try again.",
+  "devices.unavailable": "Selected GPUs are not visible to this service. Refresh devices and select again.",
   "msg.initializing.pytorch.transformers": "Initializing PyTorch / Transformers",
   "msg.loading.model": "Loading model",
   "msg.preparing.reference.model": "Preparing reference model",
