@@ -1,5 +1,7 @@
 # UnlearnLLM: Machine Unlearning for Large Language Models
 
+[![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-167E82)](LICENSE)
+
 [中文版](README.md)
 
 `UnlearnLLM` accompanies the machine unlearning section of the open textbook 《可信大模型 · 模型篇》. It composes forget and retain objectives, runs real training, saves model artifacts, and evaluates changes in target memory and retained capabilities.
@@ -438,3 +440,7 @@ The frontend provides training only. Use CLI/Python for evaluation. See the [dem
 Detailed guides currently use Chinese. See [common training settings](docs/training-options.md), [retain objectives](docs/retain-losses.md), [evaluation protocols](docs/evaluation.md), and [metric/reference options](docs/evaluation-options.md).
 
 See the [documentation verification record](docs/documentation-verification.md) for the checks performed and their limits.
+
+## License
+
+Unless otherwise noted, the code is distributed under the [Apache License 2.0](LICENSE). Third-party code, models and datasets retain their own licenses.

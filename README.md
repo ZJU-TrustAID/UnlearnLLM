@@ -1,5 +1,7 @@
 # UnlearnLLM：大模型机器遗忘工具包
 
+[![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-167E82)](LICENSE)
+
 [English Version](README.en.md)
 
 `UnlearnLLM` 是开源教材《可信大模型 · 模型篇》中机器遗忘部分的配套工具包，支持组合遗忘目标与保留目标、执行真实模型训练、保存模型产物，并通过独立评估检查目标记忆与保留能力的变化。
@@ -442,3 +444,7 @@ python web_demo/server.py --port 8770
 公共参数见[通用训练配置](docs/training-options.md)，保留项与组合规则见[保留损失指南](docs/retain-losses.md)，底层评估协议及参考管理见[独立评估指南](docs/evaluation.md)和[评估选项](docs/evaluation-options.md)。
 
 文档与配置的核对范围见[文档验证记录](docs/documentation-verification.md)。
+
+## 许可协议
+
+本项目代码采用 [Apache License 2.0](LICENSE) 协议，另有声明的部分除外。第三方代码、模型和数据集遵循各自的许可协议。
