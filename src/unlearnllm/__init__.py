@@ -109,7 +109,7 @@ __all__ = [
     "resolve_scope",
 ]
 
-__version__ = "0.1.2"
+__version__ = "1.0.0"
 
 from .yaml_config import Config
 from .unlearner import Unlearner, TrainingResult, TrainingCancelled

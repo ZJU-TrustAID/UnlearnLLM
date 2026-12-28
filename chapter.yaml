@@ -2,7 +2,7 @@ chapter: "5-1"
 title: 机器遗忘
 toolkit: unlearning
 name: UnlearnLLM
-version: 0.1.2
+version: 1.0.0
 enabled: true
 brief: TOFU / MUSE 机器遗忘训练，支持 GA、NPO、SimNPO、ME、DPO、IDK 和 RMU，保存训练产物。
 
