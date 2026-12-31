@@ -22,3 +22,8 @@ build/
 dist/
 runs/
 *.log
+
+/docs/practice_and_application.tex
+/docs/practice_and_application_draft.tex
+/docs/figures/chapter4/
+/docs/figures/chapter5/
