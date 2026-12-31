@@ -23,7 +23,18 @@ const fields = {
   layers:'layers', steering_coeff:'steering-coeff', retain_weight:'retain-weight',
   forget_split:'forget-split', retain_split:'retain-split', output_root:'output-root',
 };
-let offset = 0, currentJob = null, connected = false, pending = false, job = {status:'idle'}, models = [];
+let offset = 0, pollJobId = null, connected = false, pending = false, job = {status:'idle'}, models = [];
+try { pollJobId = sessionStorage.getItem(trainingJobKey); } catch {}
+let refreshSequence = 0;
+function trackJob(id) {
+  pollJobId = id;
+  offset = 0;
+  resetLogs();
+  try {
+    if (id) sessionStorage.setItem(trainingJobKey, id);
+    else sessionStorage.removeItem(trainingJobKey);
+  } catch {}
+}
 function chapterParams() {
   return {...($('benchmark').value==='muse'?{muse_source:'huggingface'}:{}), method:selectedMethod, device_map:"auto", gpus:[...selectedGpus], lora:selectedMethod !== 'rmu' && preferredLora, output_auto:outputAuto, retain_loss:selectedMethod === 'rmu' ? 'activation_mse' : preferredRetainLoss, ...Object.fromEntries(Object.entries(fields).filter(([, id]) => !$(id).matches(':disabled')).map(([key, id]) =>
     [key, $(id).type === 'number' ? Number($(id).value) : $(id).value.trim()]))};
@@ -110,15 +121,15 @@ function controls() {
 function showError(message='') { $('action-error').textContent = message; $('action-error').hidden = !message; }
 function status(current) {
   job = current;
-  const labels = {idle:t("ui.ready"), running:t("ui.running"), stopping:t("ui.stopping"), succeeded:t("ui.training.complete"), failed:t("ui.training.failed"), stopped:t("ui.stopped")};
+  const labels = {idle:t("ui.not.started"), running:t("ui.running"), stopping:t("ui.stopping"), succeeded:t("ui.training.complete"), failed:t("ui.training.failed"), stopped:t("ui.stopped")};
   const label = labels[job.status] || job.status;
   $('run-state').dataset.state = job.status;
   $('run-state').querySelector('strong').textContent = label;
   $('run-state').querySelector('small').textContent = job.return_code == null ? '' : `exit ${job.return_code}`;
   $('header-status').textContent = t("ui.connected.to.the.service");
   $('log-kicker').textContent = job.status.toUpperCase();
-  $('job-id').textContent = job.id || t("ui.no.job.yet");
-  $('result-text').textContent = job.id ? label : t("ui.not.started");
+  $('job-id').textContent = job.id || '';
+  $('result-text').textContent = job.id ? label : '';
   $('run-details').hidden = !job.id;
   $('result-job').textContent = job.id || '—';
   $('result-config').textContent = job.config_path || '—';
@@ -152,16 +163,33 @@ function appendLogs(lines) {
   $('logs').scrollTop=$('logs').scrollHeight;
 }
 async function refresh() {
+  const sequence = ++refreshSequence;
+  const id = pollJobId;
   try {
-    const current = await request('api/train/status');
+    if (!id) {
+      await request('api/health');
+      if (sequence !== refreshSequence) return;
+      connected = true;
+      status(job);
+      return;
+    }
+    const query = 'job_id=' + encodeURIComponent(id);
+    const current = await request('api/train/status?' + query);
+    if (sequence !== refreshSequence) return;
     connected = true;
-    if (current.id !== currentJob) { currentJob = current.id; offset = 0; resetLogs(); }
+    if (current.id !== id) {
+      trackJob(null);
+      status({status:'idle'});
+      return;
+    }
     status(current);
-    const logs = await request(`api/train/logs?offset=${offset}`);
-    if(logs.job_id !== undefined && logs.job_id !== (currentJob ?? null))return;
+    const logs = await request(`api/train/logs?offset=${offset}&${query}`);
+    if (sequence !== refreshSequence || logs.job_id !== id) return;
     if(logs.lines?.length)appendLogs(logs.lines);
     offset = logs.next_offset ?? offset;
+    if (['succeeded','failed','stopped'].includes(current.status)) pollJobId = null;
   } catch (error) {
+    if (sequence !== refreshSequence) return;
     connected = false;
     $('header-status').textContent = `${t("ui.connection.lost.retrying")}${error.message}`;
     controls();
@@ -182,6 +210,7 @@ function showValidation(result) {
   }
 }
 async function act(action) {
+  if (action === 'stop' && (!pollJobId || job.id !== pollJobId || job.status !== 'running')) return;
   if (action !== 'stop' && !form.checkValidity()) {
     const invalid = form.querySelector(':invalid');
     if (invalid?.closest('#environment-panel')) $('environment-panel').open = true;
@@ -191,12 +220,16 @@ async function act(action) {
   validationKey = null;
   try {
     preview();
-    const config = action === 'stop' ? {} : payload();
+    const config = action === 'stop' ? {job_id:pollJobId} : payload();
     if (action === 'validate') validationKey = configKey(config);
     const result = await request(`api/train/${action}`, config);
     if (action === 'validate') {
       if (validationKey) showValidation(result);
-    } else { status(result); await refresh(); }
+    } else {
+      if (action === 'start') trackJob(result.id);
+      if (result.id === pollJobId) status(result);
+      await refresh();
+    }
   } catch (error) {
     if (action !== 'validate' || validationKey) showError(error.message);
   }

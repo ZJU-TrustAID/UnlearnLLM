@@ -15,9 +15,11 @@
 
 ## 工具包安装
 
-需要 Python 3.10 或更高版本，并预先安装 Conda。获取代码后，在包含 `setup.sh`、`pyproject.toml` 和 `web_demo/` 的工具包根目录执行：
+请先安装 Git 和 Conda。工具包需要 Python 3.10 或更高版本，在终端运行以下命令。
 
 ```bash
+git clone https://github.com/ZJU-TrustAID/UnlearnLLM.git
+cd UnlearnLLM
 bash setup.sh
 conda activate unlearnllm
 ```

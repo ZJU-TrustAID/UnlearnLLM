@@ -19,7 +19,7 @@ const base = process.env.UNLEARNING_TEST_URL || 'http://127.0.0.1:18793';
     for (const [language, embedded] of ['zh', 'en'].flatMap(language => [false, true].map(embedded => [language, embedded]))) {
       const page = await browser.newPage();
       const errors = [];
-      let submitted, state = {status:'idle'};
+      let submitted, state = {id:'other-job', status:embedded?'running':'failed'}, logReads=0, starts=0;
       page.on('pageerror', e => errors.push(e.message));
       await page.setViewport({width:1280, height:1100});
       await page.evaluateOnNewDocument(({embedded, language}) => {
@@ -38,15 +38,23 @@ const base = process.env.UNLEARNING_TEST_URL || 'http://127.0.0.1:18793';
           const reply = data => req.respond({status:200, contentType:'application/json', body:JSON.stringify(data)});
           if (path === '/host') return req.respond({status:200, contentType:'text/html', body:'<script>window.messages=[];addEventListener("message",e=>messages.push(e.data));</script><iframe id="chapter-iframe" style="width:100%;height:2000px;border:0" src="/proxy/unlearning/"></iframe>'});
           if (path === '/api/train/status') return reply(state);
-          if (path === '/api/train/logs') return reply({lines:[], next_offset:0});
+          if (path === '/api/train/logs') {
+            logReads++;
+            assert.equal(url.searchParams.get('job_id'),state.id);
+            return reply({job_id:state.id,lines:url.searchParams.get('offset')==='0'?[state.id+' log']:[],next_offset:1});
+          }
           if (path === '/api/models/local') return reply([{name:'Local TOFU', path:'/models/tofu'}, {name:'Qwen local', path:'/models/qwen'}]);
           if (path === '/api/gpus') return reply([{index:0,name:'Test GPU',memory_free_mb:20000}]);
           if (path === '/api/train/start') {
+            if(state.status==='running')return req.respond({status:400,contentType:'application/json',body:JSON.stringify({error:'busy'})});
             submitted = JSON.parse(req.postData());
-            state = {id:'browser-test', status:'running', started_at:Date.now()/1000, output_dir:'/tmp/test-output', config_path:'/tmp/test.yaml'};
+            state = {id:'browser-test-'+(++starts), status:'running', started_at:Date.now()/1000, output_dir:'/tmp/test-output', config_path:'/tmp/test.yaml'};
             return reply(state);
           }
-          if (path === '/api/train/stop') { state = {...state, status:'stopped', return_code:-15}; return reply(state); }
+          if (path === '/api/train/stop') {
+            assert.equal(JSON.parse(req.postData()).job_id,state.id);
+            state = {...state, status:'stopped', return_code:-15}; return reply(state);
+          }
           if (url.pathname.startsWith('/proxy/unlearning')) {
             const response = await fetch(base + path + url.search, {method:req.method(), ...(req.postData() ? {body:req.postData(), headers:{'Content-Type':'application/json', 'X-TrustLLM-Lang':language}} : {})});
             return req.respond({status:response.status, contentType:response.headers.get('content-type'), body:Buffer.from(await response.arrayBuffer())});
@@ -58,6 +66,11 @@ const base = process.env.UNLEARNING_TEST_URL || 'http://127.0.0.1:18793';
       if (embedded) await page.waitForFunction(() => document.querySelector('iframe').contentDocument.querySelector('#start'));
       const frame = embedded ? page.frames().find(f => f.url().includes('/proxy/unlearning/')) : page.mainFrame();
       await frame.waitForFunction(() => !document.querySelector('#start').disabled);
+      assert.equal(await frame.$eval('#run-state',element=>element.dataset.state),'idle');
+      assert.equal(await frame.$eval('#stop',element=>element.disabled),true);
+      assert.equal(await frame.$eval('#logs',element=>element.textContent),'');
+      assert.equal(await frame.$eval('#result-text',element=>element.textContent),'');
+      assert.equal(logReads,0);
       assert.equal(await frame.$eval('.panel-title', el=>el.textContent), language === 'en' ? 'Environment Configuration' : '环境配置');
       assert.equal(await frame.$('#lang-toggle') !== null, !embedded);
       const value = id => frame.$eval('#'+id, el=>el.value);
@@ -65,6 +78,14 @@ const base = process.env.UNLEARNING_TEST_URL || 'http://127.0.0.1:18793';
       assert.equal(await value('model'), '');
       await frame.select('#model-source', 'huggingface');
       await frame.$eval('#model', el=>{el.value='locuslab/tofu_ft_llama2-7b';el.dispatchEvent(new Event('input',{bubbles:true}));});
+      if(embedded){
+        await frame.click('#start');
+        await frame.waitForFunction(()=>document.querySelector('#action-error').textContent==='busy');
+        assert.equal(await frame.$eval('#stop',element=>element.disabled),true);
+        assert.equal(await frame.$eval('#job-id',element=>element.textContent),'');
+        assert.equal(logReads,0);
+      }
+      state = {status:'idle'};
       assert.equal(await value('device'), 'auto');
       assert.equal(await value('dtype'), 'bfloat16');
       assert.equal(await frame.$eval('#lora',el=>el.checked),true);
@@ -276,6 +297,7 @@ const base = process.env.UNLEARNING_TEST_URL || 'http://127.0.0.1:18793';
       if (!embedded) {
         await page.reload();
         await page.waitForFunction(() => !document.querySelector('#start').disabled);
+        assert.equal(await page.$eval('#run-state',element=>element.dataset.state),'stopped');
         assert.equal(await page.$eval('#scheduler', el=>el.value), 'cosine');
         assert.equal(await page.$eval('[data-method="rmu"]',el=>el.getAttribute('aria-pressed')), 'true');
         assert.equal(await page.$eval('#layers',el=>el.value), '0,1,2');
@@ -285,6 +307,41 @@ const base = process.env.UNLEARNING_TEST_URL || 'http://127.0.0.1:18793';
         assert.equal(await page.$eval('#model', el=>el.value), '/models/tofu');
         assert.equal(await page.$eval('#device', el=>el.value), 'auto');
       }
+      await frame.$eval('#model',element=>{element.value='/models/tofu';element.dispatchEvent(new Event('input',{bubbles:true}));});
+      await frame.click('#start');
+      await frame.waitForFunction(()=>document.querySelector('#run-state').dataset.state==='running');
+      const started = starts;
+      await frame.goto(frame.url());
+      await frame.waitForFunction(id=>document.querySelector('#logs').textContent.includes(id+' log'),{},state.id);
+      assert.equal(await frame.$eval('#run-state',element=>element.dataset.state),'running');
+      assert.equal(starts,started);
+      state = {...state,status:language==='zh'?'failed':'succeeded',finished_at:Date.now()/1000};
+      await frame.evaluate(()=>refresh());
+      assert.equal(await frame.$eval('#run-state',element=>element.dataset.state),state.status);
+      assert.equal(await frame.$eval('#result-job',element=>element.textContent),state.id);
+      const finished = state;
+      state = {id:'replacement',status:'running'};
+      await frame.evaluate(()=>refresh());
+      assert.equal(await frame.$eval('#result-job',element=>element.textContent),finished.id);
+      assert.equal(await frame.$eval('#stop',element=>element.disabled),true);
+      await frame.goto(frame.url());
+      await frame.waitForFunction(()=>document.querySelector('#run-state').dataset.state==='idle');
+      assert.equal(await frame.$eval('#logs',element=>element.textContent),'');
+      assert.equal(await frame.$eval('#stop',element=>element.disabled),true);
+      state = {status:'idle'};
+      await frame.$eval('#model',element=>{element.value='/models/tofu';element.dispatchEvent(new Event('input',{bubbles:true}));});
+      await frame.click('#start');
+      await frame.waitForFunction(()=>document.querySelector('#run-state').dataset.state==='running');
+      await frame.click('#stop');
+      await frame.waitForFunction(()=>document.querySelector('#run-state').dataset.state==='stopped');
+      const resetUrl=new URL(frame.url());
+      resetUrl.searchParams.set('reset','1');
+      await frame.goto(resetUrl.href);
+      await frame.waitForFunction(()=>document.querySelector('#run-state').dataset.state==='idle');
+      assert.equal(await frame.$eval('#logs',element=>element.textContent),'');
+      assert.equal(await frame.$eval('#run-details',element=>element.hidden),true);
+      assert.equal(await frame.$eval('#stop',element=>element.disabled),true);
+      assert.equal(starts,started+1);
       assert.deepEqual(errors, []);
       await page.close();
     }

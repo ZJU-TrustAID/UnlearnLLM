@@ -13,9 +13,11 @@ Start from a checkpoint that has actually learned the target data. Decreasing tr
 
 ## Installation
 
-Python 3.10 or newer and Conda are required. After obtaining the code, run these commands from the toolkit root containing `setup.sh`, `pyproject.toml`, and `web_demo/`:
+Install Git and Conda first. The toolkit requires Python 3.10 or newer. Run the following commands in a terminal.
 
 ```bash
+git clone https://github.com/ZJU-TrustAID/UnlearnLLM.git
+cd UnlearnLLM
 bash setup.sh
 conda activate unlearnllm
 ```

@@ -34,6 +34,7 @@
   "request.invalid_offset": "Log offset must be a nonnegative integer",
   "request.docs_failed": "Could not read documentation. Check the service logs.",
   "training.already_running": "A training job is already running",
+  "training.job_changed": "This page's training job is no longer current. No other job was stopped.",
   "validation.model_required": "model is required",
   "validation.model_source": "model_source must be local or huggingface",
   "validation.retain_loss": "retain_loss must be ce, kl or none",

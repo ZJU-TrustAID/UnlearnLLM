@@ -130,31 +130,40 @@ class TrainingManager:
             env["CUDA_DEVICE_ORDER"] = "PCI_BUS_ID"
             env["CUDA_VISIBLE_DEVICES"] = ",".join(gpu_ids)
         command = [sys.executable, "-u", "-m", "unlearnllm.cli", "train", "--web-job", "--config", str(config_path)]
-        process = subprocess.Popen(command, cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1, start_new_session=True)
         with self.lock:
+            if self.job and self.job.get("status") in {"running", "stopping"}:
+                raise ValueError(tr("training.already_running"))
+            process = subprocess.Popen(command, cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1, start_new_session=True)
             self.log_base = 0
             self.logs = [f"$ CUDA_VISIBLE_DEVICES={','.join(gpu_ids) or '<default>'} {' '.join(command)}"]
             self.process = process
             self.job = {"id": job_id, "lang": current_lang(), "status": "running", "pid": process.pid, "gpus": gpu_ids, "config_path": str(config_path), "run_dir": str(run_dir), "output_dir": str(spec.output_dir), "return_code": None, "started_at": time.time()}
+            started = dict(self.job)
         threading.Thread(target=self._read, args=(process, run_dir / "train.log"), daemon=True).start()
-        return self.status()
+        return started
 
-    def stop(self):
+    def stop(self, job_id=None):
         with self.lock:
+            if job_id is not None and (not self.job or self.job["id"] != job_id):
+                raise ValueError(tr("training.job_changed"))
             process = self.process
             if process and process.poll() is None and self.job:
                 self.job["status"] = "stopping"
         if process is not None:
             from .unlearner import Unlearner
             Unlearner._stop(process)
-        return self.status()
+        return self.status(job_id)
 
-    def status(self):
+    def status(self, job_id=None):
         with self.lock:
+            if job_id is not None and (not self.job or self.job["id"] != job_id):
+                return {"status": "idle"}
             return dict(self.job or {"status": "idle"})
 
-    def get_logs(self, offset: int):
+    def get_logs(self, offset: int, job_id=None):
         with self.lock:
+            if job_id is not None and (not self.job or self.job["id"] != job_id):
+                return {"job_id": None, "offset": 0, "next_offset": 0, "lines": []}
             start = max(offset, self.log_base)
             return {"job_id": (self.job or {}).get("id"), "lang": (self.job or {}).get("lang", current_lang()), "offset": start,
                     "next_offset": self.log_base + len(self.logs),
@@ -190,7 +199,9 @@ class Handler(BaseHTTPRequestHandler):
             self._get()
 
     def _get(self):
-        path = urlsplit(self.path).path
+        url = urlsplit(self.path)
+        path = url.path
+        query = parse_qs(url.query, keep_blank_values=True)
         if path in {"/api/health", "/guide/api/health"}:
             self.send_json({"status": "ok", "service": "unlearning-online", "version": __version__, "languages": ["zh", "en"], "default_lang": env_lang(), "visible_devices": os.environ.get("CUDA_VISIBLE_DEVICES")})
             return
@@ -198,7 +209,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(build_catalog())
             return
         if path == "/guide/api/source":
-            filename = parse_qs(urlsplit(self.path).query).get("file", [""])[0]
+            filename = query.get("file", [""])[0]
             source = source_files().get(filename)
             if source is None:
                 self.send_json({"error": tr("request.unknown_source")}, 404)
@@ -211,7 +222,7 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(body)
             return
         if path == "/api/train/status":
-            self.send_json(MANAGER.status())
+            self.send_json(MANAGER.status(query.get("job_id", [None])[0]))
             return
         if path == "/api/models/local":
             from .model_paths import default_models_root
@@ -226,17 +237,17 @@ class Handler(BaseHTTPRequestHandler):
             return
         if path == "/api/train/logs":
             try:
-                offset = int(parse_qs(urlsplit(self.path).query).get("offset", [0])[0])
+                offset = int(query.get("offset", [0])[0])
                 if offset < 0:
                     raise ValueError()
             except ValueError:
                 self.send_json({"error": tr("request.invalid_offset")}, 400)
                 return
-            self.send_json(MANAGER.get_logs(offset))
+            self.send_json(MANAGER.get_logs(offset, query.get("job_id", [None])[0]))
             return
         if path == "/api/gpus":
             devices = inventory()
-            self.send_json(devices if 'inventory' in parse_qs(urlsplit(self.path).query) else devices['gpus'])
+            self.send_json(devices if 'inventory' in query else devices['gpus'])
             return
         static = {"/": "index.html", "/index.html": "index.html", "/app.js": "app.js", "/styles.css": "styles.css", "/update.css": "update.css", "/update-check.js": "update-check.js", "/update.js": "update.js"}
         guide = {"/guide/": "index.html", "/guide/index.html": "index.html", "/guide/guide.css": "guide.css"}
@@ -305,7 +316,7 @@ class Handler(BaseHTTPRequestHandler):
             elif path == "/api/train/start":
                 self.send_json(MANAGER.start(payload))
             elif path == "/api/train/stop":
-                self.send_json(MANAGER.stop())
+                self.send_json(MANAGER.stop(payload.get("job_id") or ""))
             else:
                 self.send_json({"error": tr("request.not_found")}, 404)
         except Exception as exc:

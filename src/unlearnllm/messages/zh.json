@@ -34,6 +34,7 @@
   "request.invalid_offset": "日志 offset 必须是非负整数",
   "request.docs_failed": "文档读取失败，请检查服务日志",
   "training.already_running": "已有训练任务正在运行",
+  "training.job_changed": "当前页面的训练任务已失效，未停止其他任务。",
   "validation.model_required": "请填写模型路径或 ID",
   "validation.model_source": "模型来源必须是 local 或 huggingface",
   "validation.retain_loss": "retain_loss 必须是 ce、kl 或 none",

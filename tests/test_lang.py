@@ -155,6 +155,20 @@ def test_training_job_retains_submission_language(http_service, monkeypatch):
     assert call(http_service, '/api/train/logs?offset=0&lang=zh')[1]['lang'] == 'en'
 
 
+def test_stale_tab_cannot_follow_or_stop_replacement_job(http_service):
+    manager = online_server.MANAGER
+    manager.job = {'id': 'new-job', 'status': 'running', 'output_dir': 'private-output'}
+    manager.logs = ['new log']
+    assert call(http_service, '/api/train/status?job_id=old-job') == (200, {'status': 'idle'})
+    assert call(http_service, '/api/train/logs?job_id=old-job')[1]['lines'] == []
+    assert call(http_service, '/api/train/logs?job_id=new-job')[1]['lines'] == ['new log']
+    for payload in [{}, {'job_id': 'old-job'}]:
+        assert call(http_service, '/api/train/stop', payload)[0] == 400
+    assert call(http_service, '/api/train/start?lang=zh', PAYLOAD) == (400, {'error': '已有训练任务正在运行'})
+    assert call(http_service, '/api/train/status?job_id=new-job')[1]['status'] == 'running'
+    assert call(http_service, '/api/train/stop', {'job_id': 'new-job'})[0] == 200
+
+
 def test_heartbeat_inherits_request_context(monkeypatch, capsys):
     monkeypatch.setenv('TRUSTLLM_LANG', 'zh')
     with lang.request_context('en'):

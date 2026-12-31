@@ -4,7 +4,7 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="color-scheme" content="light">
   <title data-text="ui.machine.unlearning.training.workbench"></title>
-  <link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="update.css"><script src="app.js?v=local-model-default-1" defer></script>
+  <link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="update.css"><script src="app.js?v=tab-job-1" defer></script>
   <script src="update.js" defer></script>
 
   <script src="lang/zh.js"></script>
@@ -13,7 +13,9 @@
   <script src="lang.js" data-toolkit="unlearning" data-health="api/health"></script>
   <script>if (embedded()) document.documentElement.classList.add("hub-embedded");</script>
   <script>
+    const trainingJobKey = 'unlearning.job.v1:' + location.pathname;
     if(new URLSearchParams(location.search).get('reset')==='1'){
+      try{sessionStorage.removeItem(trainingJobKey);}catch{}
       for(const key of ['unlearning.training.v1','envcard.unlearning.v1','hub.env.unlearning.v1']){
         try{localStorage.removeItem(key);}catch{}
       }
@@ -163,12 +165,12 @@
     </section>
     <section class="panel log-panel">
       <div class="panel-heading"><h2><span class="section-no">08</span><span data-text="ui.run.logs"></span></h2><span class="panel-kicker" id="log-kicker">IDLE</span></div>
-      <div class="log-toolbar"><span id="job-id" data-text="ui.no.job.yet"></span><button type="button" id="clear" class="text-button" data-text="ui.clear.view"></button></div>
-      <pre id="logs" class="log-output" data-text="ui.training.logs.will.appear.here.after.you.start.a.run"></pre>
+      <div class="log-toolbar"><span id="job-id"></span><button type="button" id="clear" class="text-button" data-text="ui.clear.view"></button></div>
+      <pre id="logs" class="log-output"></pre>
     </section>
     <section class="panel result-panel">
       <div class="panel-heading"><h2><span class="section-no">09</span><span data-text="ui.run.results"></span></h2></div>
-      <p id="result-text" data-text="ui.not.started"></p>
+      <p id="result-text"></p>
       <dl id="run-details" class="run-details" hidden><div><dt data-text="ui.job"></dt><dd id="result-job">—</dd></div><div><dt data-text="ui.elapsed.time"></dt><dd id="result-duration">—</dd></div><div><dt data-text="ui.training.configuration"></dt><dd id="result-config">—</dd></div><div><dt data-text="ui.training.output.directory"></dt><dd id="result-output">—</dd></div></dl>
       <details class="config-preview"><summary data-text="ui.view.current.configuration"></summary><div class="preview-toolbar"><span data-text="ui.current.form.json"></span><button type="button" id="copy" class="text-button" data-text="ui.copy.json"></button></div><pre id="preview">{}</pre></details>
     </section>
